@@ -551,16 +551,6 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   scene.add(motes);
 
   /* ==================================================================
-     3D Spatial Hotspots (projected to screen each frame)
-     ================================================================== */
-  const HOTSPOTS_3D = [
-    { id: 'hs-door',    pos: new THREE.Vector3(doorM, -0.75, 0.15),         range: [0.0, 0.13] },
-    { id: 'hs-salon',   pos: new THREE.Vector3(-4.8, -2.5, Z2 + 2.5),       range: [0.43, 0.67] },
-    { id: 'hs-chef',    pos: new THREE.Vector3(5.0, -1.5, Z2 + 2.2),        range: [0.45, 0.69] },
-    { id: 'hs-terrace', pos: new THREE.Vector3(4.2, -1.9, Z3 + 3.2),        range: [0.80, 0.98] },
-  ];
-
-  /* ==================================================================
      Pointer Interaction (Mouse Look-Around + 3D Door Raycast Hover/Click)
      ================================================================== */
   const rig = { intro: reduceMotion ? 1 : 0, scroll: 0, post: 0 };
@@ -766,10 +756,8 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     const introK = easeInOut(rig.intro);
     const baseZ = sampleCameraZ(p, mob) - smoothPost * 1.25 + (1 - introK) * 4.2;
 
-    const centerAlign = smooth01(p, 0.0, 0.16);
-    const startX = mob ? doorM : THREE.MathUtils.lerp(-1.25, doorM, centerAlign);
     const postDriftX = Math.sin(smoothPost * Math.PI * 1.5) * 0.22;
-    const baseY = THREE.MathUtils.lerp(-0.42, -0.88, smooth01(p, 0.0, 0.26))
+    const baseY = THREE.MathUtils.lerp(-0.46, -0.88, smooth01(p, 0.0, 0.26))
                 + THREE.MathUtils.lerp(0.0, -0.18, smooth01(p, 0.68, 0.90))
                 + smoothPost * 0.08;
 
@@ -779,15 +767,14 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     const swayScale = nearDoor1 * nearDoor2 * (mob ? 0.35 : 1.0);
 
     camera.position.set(
-      startX + postDriftX + mouseLerp.x * 0.72 * swayScale,
+      doorM + postDriftX + mouseLerp.x * 0.72 * swayScale,
       baseY + mouseLerp.y * 0.38 * swayScale + (1 - introK) * 0.6,
       baseZ
     );
 
     const lookAheadZ = baseZ - 11.0;
-    const startLookX = mob ? doorM : THREE.MathUtils.lerp(0.55, doorM, centerAlign);
     camera.lookAt(
-      startLookX + postDriftX * 0.5 + mouseLerp.x * 0.95 * swayScale,
+      doorM + postDriftX * 0.5 + mouseLerp.x * 0.95 * swayScale,
       baseY - 0.08 + mouseLerp.y * 0.55 * swayScale,
       lookAheadZ
     );
@@ -808,21 +795,8 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
 
     renderer.render(scene, camera);
 
-    // 5. Project 3D Spatial Hotspots to normalized screen coordinates for HTML pins
     if (onFrame) {
-      const hsOut = HOTSPOTS_3D.map((h) => {
-        const inRange = p >= h.range[0] && p <= h.range[1] && smoothPost < 0.02;
-        if (!inRange) return { id: h.id, show: false, x: 0, y: 0 };
-        projVec.copy(h.pos).project(camera);
-        const onScreen = projVec.z < 1 && Math.abs(projVec.x) < 0.92 && Math.abs(projVec.y) < 0.88;
-        return {
-          id: h.id,
-          show: onScreen,
-          x: (projVec.x * 0.5 + 0.5) * 100,
-          y: (-projVec.y * 0.5 + 0.5) * 100,
-        };
-      });
-      onFrame(p, hsOut, doorHovered, smoothPost);
+      onFrame(p, doorHovered, smoothPost);
     }
   }
   tick();

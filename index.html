@@ -60,7 +60,12 @@
       <a href="#reviews" class="nav__link">Reviews</a>
     </nav>
     <div class="nav__right">
-      <a href="tel:+34605925887" class="nav__phone"><svg><use href="#i-phone"/></svg><span>+34 605 92 58 87</span></a>
+      <div class="tod" id="tod" role="group" aria-label="Atmosphere lighting">
+        <button type="button" class="tod__btn is-active" data-time="golden" id="todGolden" title="Golden hour" aria-label="Golden hour"><svg><use href="#i-sun"/></svg></button>
+        <button type="button" class="tod__btn" data-time="dusk" id="todDusk" title="Dusk" aria-label="Dusk"><svg><use href="#i-dusk"/></svg></button>
+        <button type="button" class="tod__btn" data-time="night" id="todNight" title="Night" aria-label="Night"><svg><use href="#i-moon"/></svg></button>
+        <span class="tod__pill"></span>
+      </div>
       <button class="nav__lang" id="langToggle" aria-label="Switch language"><span class="is-on">EN</span>/<span>ES</span></button>
       <button class="btn btn--gold btn--sm magnetic" data-open="enquiry" id="navCta"><span>Plan my stay</span></button>
       <button class="nav__burger" id="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
@@ -85,17 +90,6 @@
     </div>
   </div>
 
-  <!-- Fixed Time-of-Day Switcher (accessible across the walkthrough AND the entire hovering home page) -->
-  <div class="tod" id="tod" data-hero-fade role="group" aria-label="Time of day">
-    <span class="tod__label">Set the mood</span>
-    <div class="tod__btns">
-      <button class="tod__btn is-active" data-time="golden" id="todGolden" title="Golden hour"><svg><use href="#i-sun"/></svg><span>Golden hour</span></button>
-      <button class="tod__btn" data-time="dusk" id="todDusk" title="Dusk"><svg><use href="#i-dusk"/></svg><span>Dusk</span></button>
-      <button class="tod__btn" data-time="night" id="todNight" title="Night"><svg><use href="#i-moon"/></svg><span>Night</span></button>
-      <span class="tod__pill"></span>
-    </div>
-  </div>
-
   <!-- Fixed 3D Villa Walkthrough & Persistent Sea-Terrace Background -->
   <section class="hero" id="hero">
     <canvas class="hero__canvas" id="heroCanvas" aria-hidden="true"></canvas>
@@ -103,98 +97,24 @@
     <div class="hero__veil" id="heroVeil"></div>
     <div class="hero__grain"></div>
 
-    <!-- Initial Editorial Headline (Courtyard Arrival) -->
-    <div class="hero__content container" id="heroContent">
-      <p class="eyebrow hero__eyebrow" data-hero-fade><span class="eyebrow__line"></span>Personally vetted · Based in Palma de Mallorca</p>
+    <!-- Clean Editorial Arrival Lockup -->
+    <div class="hero__content" id="heroContent">
+      <p class="eyebrow hero__eyebrow" data-hero-fade><span class="eyebrow__line"></span><span id="heroEyebrowText">Palma de Mallorca · Private Collection</span></p>
       <h1 class="hero__title">
-        <span class="line"><span class="word">Curated</span> <span class="word">luxury</span> <span class="word">villas</span></span>
-        <span class="line"><span class="word"><em>that</em></span> <span class="word"><em>feel</em></span> <span class="word"><em>like</em></span> <span class="word"><em>home</em></span></span>
+        <span class="line"><span class="word">Curated</span> <span class="word">villas</span></span>
+        <span class="line"><span class="word"><em>that</em></span> <span class="word"><em>feel</em></span> <span class="word"><em>like</em></span> <span class="word"><em>home.</em></span></span>
       </h1>
-      <p class="hero__sub" data-hero-fade>Scroll to step through the front doors — or explore over 200 hand-picked estates with a dedicated concierge on call.</p>
       <div class="hero__ctas" data-hero-fade>
         <button type="button" class="btn btn--gold magnetic" id="heroStepIn"><span>Step inside</span><svg><use href="#i-arrow"/></svg></button>
-        <a href="#villas" class="btn btn--ghost magnetic" id="heroExplore"><span>Explore villas</span></a>
+        <a href="#villas" class="hero__link" id="heroExplore"><span>Explore collection</span></a>
       </div>
     </div>
 
-    <!-- Interactive Villa Walkthrough Chapter Rail -->
-    <aside class="journey" id="journey" aria-label="Villa walkthrough chapters">
-      <div class="journey__track"><span id="journeyFill"></span></div>
-      <button type="button" class="journey__step is-active" data-jump="0.0"><i>01</i><span>Courtyard</span></button>
-      <button type="button" class="journey__step" data-jump="0.28"><i>02</i><span>Front Doors</span></button>
-      <button type="button" class="journey__step" data-jump="0.54"><i>03</i><span>Great Salon</span></button>
-      <button type="button" class="journey__step" data-jump="0.96"><i>04</i><span>Sea Terrace</span></button>
-    </aside>
-
-    <!-- Dynamic Room Story Caption (appears inside the villa during walkthrough) -->
-    <div class="room-cap" id="roomCap" aria-live="polite">
-      <span class="room-cap__num" id="roomCapNum">02 · THE THRESHOLD</span>
-      <h2 class="room-cap__title" id="roomCapTitle">Hand-vetted architecture &amp; privacy</h2>
-      <p class="room-cap__desc" id="roomCapDesc">Every estate is inspected in person before it joins our collection.</p>
+    <!-- Minimalist Hairline Scroll Indicator -->
+    <div class="scroll-cue" id="scrollCue" data-hero-fade aria-hidden="true">
+      <span>Scroll</span>
+      <i></i>
     </div>
-
-    <!-- 3D Projected Spatial Hotspots -->
-    <div class="hotspots" id="hotspots">
-      <button type="button" class="hs hs--door" id="hs-door" aria-label="Step inside the villa">
-        <span class="hs__ring"></span><span class="hs__dot"></span>
-        <span class="hs__pill">Enter the villa</span>
-      </button>
-      <div class="hs" id="hs-salon">
-        <button type="button" class="hs__btn" aria-label="Living salon details"><span class="hs__ring"></span><span class="hs__dot">+</span></button>
-        <div class="hs__card"><b>Mallorcan Living Salon</b><p>Honed travertine, cedar beams &amp; spaces chosen for effortless group living.</p><button type="button" data-open="enquiry" data-subject="Mallorca Design Villa">Enquire →</button></div>
-      </div>
-      <div class="hs" id="hs-chef">
-        <button type="button" class="hs__btn" aria-label="In-villa chef and butler"><span class="hs__ring"></span><span class="hs__dot">+</span></button>
-        <div class="hs__card"><b>Private Chef &amp; Household Team</b><p>World-class chefs, butlers &amp; daily care arranged before you arrive.</p><button type="button" data-open="enquiry" data-subject="Private Chef & Concierge">Arrange service →</button></div>
-      </div>
-      <div class="hs" id="hs-terrace">
-        <button type="button" class="hs__btn" aria-label="Infinity terrace and yacht charter"><span class="hs__ring"></span><span class="hs__dot">+</span></button>
-        <div class="hs__card"><b>Sea Terrace &amp; Yacht Access</b><p>From cliffside infinity pools to private yachts waiting in the cove below.</p><button type="button" data-open="enquiry" data-subject="Seafront Villa & Yacht">Plan my week →</button></div>
-      </div>
-    </div>
-
-    <!-- Search Bar (docks cleanly at Arrival, glides out as you walk inside) -->
-    <form class="search container" id="search" data-hero-fade autocomplete="off">
-      <div class="search__field search__field--select" data-dd="dest">
-        <svg><use href="#i-pin"/></svg>
-        <div><label>Destination</label><button type="button" class="search__value" id="destValue">All areas</button></div>
-        <div class="dd" id="ddDest"></div>
-      </div>
-      <div class="search__field">
-        <svg><use href="#i-cal"/></svg>
-        <div><label for="checkin">Check-in · Check-out</label>
-          <div class="search__dates"><input type="date" id="checkin" /><span>→</span><input type="date" id="checkout" /></div></div>
-      </div>
-      <div class="search__field search__field--select" data-dd="guests">
-        <svg><use href="#i-users"/></svg>
-        <div><label>Guests</label><button type="button" class="search__value" id="guestValue">2 guests</button></div>
-        <div class="dd dd--guests" id="ddGuests">
-          <div class="stepper"><span>Adults</span><div><button type="button" data-step="adults:-1" aria-label="Fewer adults">−</button><b id="adults">2</b><button type="button" data-step="adults:1" aria-label="More adults">+</button></div></div>
-          <div class="stepper"><span>Children</span><div><button type="button" data-step="kids:-1" aria-label="Fewer children">−</button><b id="kids">0</b><button type="button" data-step="kids:1" aria-label="More children">+</button></div></div>
-        </div>
-      </div>
-      <div class="search__field search__field--select" data-dd="price">
-        <svg><use href="#i-euro"/></svg>
-        <div><label>Weekly budget</label><button type="button" class="search__value" id="priceValue">Any budget</button></div>
-        <div class="dd" id="ddPrice">
-          <button type="button" data-price="Any budget">Any budget</button>
-          <button type="button" data-price="€1 – €4,000">€1 – €4,000</button>
-          <button type="button" data-price="€4,000 – €10,000">€4,000 – €10,000</button>
-          <button type="button" data-price="€10,000 – €30,000">€10,000 – €30,000</button>
-          <button type="button" data-price="€30,000 – €50,000">€30,000 – €50,000</button>
-          <button type="button" data-price="€50,000 – €100,000">€50,000 – €100,000</button>
-          <button type="button" data-price="€100,000 – €300,000">€100,000 – €300,000</button>
-        </div>
-      </div>
-      <button class="btn btn--gold search__btn magnetic" type="submit" id="searchBtn"><span>Search villas</span><svg><use href="#i-arrow"/></svg></button>
-    </form>
-
-    <!-- Walkthrough Scroll Cue & Skip Pill -->
-    <div class="walk-cue" id="walkCue">
-      <span class="walk-cue__mouse"><i></i></span>
-      <span id="walkCueLabel">Scroll to enter the villa</span>
-    </div>
-    <a href="#intro" class="skip-walk" id="skipWalk">Skip walkthrough ↓</a>
   </section>
 
   <main id="top">

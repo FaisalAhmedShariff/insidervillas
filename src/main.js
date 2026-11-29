@@ -2,7 +2,7 @@ import './style.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { destinations, villas, collections, services, tiers, testimonials, areas } from './data.js';
+import { destinations, villas, collections, services, tiers, testimonials } from './data.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -77,11 +77,6 @@ function renderContent() {
       <footer><i></i><b>${t.a}</b><span>${t.m}</span></footer>
     </figure>`).join('');
   $('#revDots').innerHTML = testimonials.map((_, i) => `<button aria-label="Review ${i + 1}" class="${i === 0 ? 'is-active' : ''}"><i></i></button>`).join('');
-
-  // destination dropdown
-  $('#ddDest').innerHTML = `<button type="button" data-dest="All areas" class="is-sel">All areas</button>` +
-    Object.entries(areas).map(([g, list]) => `<div class="dd__group">${g}</div>` + list.map((a) => `<button type="button" data-dest="${a}">${a}</button>`).join('')).join('');
-
   $('#year').textContent = new Date().getFullYear();
 }
 
@@ -131,7 +126,7 @@ function scrollTo(target) {
    ========================================================= */
 let hero = null;
 
-function jumpToHeroProgress(targetP, duration = 2.1) {
+function jumpToHeroProgress(targetP, duration = 2.8) {
   const wrap = $('#heroJourney');
   if (!wrap) return;
   const maxScroll = Math.max(1, wrap.offsetHeight - window.innerHeight);
@@ -140,44 +135,19 @@ function jumpToHeroProgress(targetP, duration = 2.1) {
   else window.scrollTo({ top: y, behavior: 'smooth' });
 }
 
-const ROOM_CAPS = [
-  {
-    min: 0.17, max: 0.42,
-    num: '02 · THE GRAND ENTRANCE',
-    title: 'Hand-vetted architecture & privacy',
-    desc: 'Every estate is inspected in person by our Palma team before it joins the collection.',
-  },
-  {
-    min: 0.42, max: 0.74,
-    num: '03 · THE GREAT SALON',
-    title: 'Spaces that feel truly like home',
-    desc: 'Sunlit living salons, private chefs & household teams tailored around how you travel.',
-  },
-  {
-    min: 0.74, max: 0.98,
-    num: '04 · THE SEA TERRACE',
-    title: 'One trip. Endless horizons',
-    desc: 'Step straight out to cliffside infinity pools, hidden coves & private yacht charters.',
-  },
-];
-
-let activeCapIdx = -1;
-let todMovePill = null;
-let lastDocked = false;
-
-function handleHeroFrame(p, hsOut, doorHovered) {
+function handleHeroFrame(p, doorHovered) {
   const wrap = $('#heroJourney');
   const maxWalk = wrap ? Math.max(1, wrap.offsetHeight - window.innerHeight) : 1;
   const overPx = Math.max(0, window.scrollY - maxWalk);
   const inHoverPage = overPx > 45;
 
-  // 1. Fade & glide initial arrival headline + search bar as user walks toward front door
+  // 1. Fade & glide arrival editorial lockup cleanly as user steps toward the front doors
   const content = $('#heroContent');
   if (content) {
-    if (p > 0.005 || inHoverPage) {
-      const fade = inHoverPage ? 0 : Math.max(0, 1 - p / 0.13);
+    if (p > 0.004 || inHoverPage) {
+      const fade = inHoverPage ? 0 : Math.max(0, 1 - p / 0.12);
       content.style.opacity = fade;
-      content.style.transform = `translate3d(0, ${-p * 340}px, 0)`;
+      content.style.transform = `translate3d(0, ${-p * 260}px, 0)`;
       content.style.pointerEvents = fade > 0.15 ? 'auto' : 'none';
     } else if (hero && hero.rig.intro > 0.95) {
       content.style.opacity = '1';
@@ -185,78 +155,32 @@ function handleHeroFrame(p, hsOut, doorHovered) {
       content.style.pointerEvents = 'auto';
     }
   }
-  const search = $('#search');
-  if (search) {
-    const away = p > 0.065 || inHoverPage;
-    if (away && !search.classList.contains('is-away')) {
-      $$('.dd.is-open').forEach((d) => d.classList.remove('is-open'));
-    }
-    search.classList.toggle('is-away', away);
+
+  // 2. Fade minimalist scroll hairline as soon as scrolling starts
+  const cue = $('#scrollCue');
+  if (cue && hero && hero.rig.intro > 0.95) {
+    cue.classList.toggle('is-hidden', p > 0.03 || inHoverPage);
   }
 
-  // Soften hero directional text scrim once inside Salon & Sea Terrace; bring in subtle radial contrast veil as page content hovers over Sea Terrace
-  const shadeAmt = inHoverPage ? 0.18 : p < 0.20 ? 1 : Math.max(0.22, 1 - ((p - 0.20) / 0.25) * 0.78);
+  // 3. Soften corner contrast scrim inside the villa; bring in subtle radial veil when page content hovers over Sea Terrace
+  const shadeAmt = inHoverPage ? 0.14 : p < 0.16 ? 1 : Math.max(0.18, 1 - ((p - 0.16) / 0.24) * 0.82);
   $('#heroShade')?.style.setProperty('--shade', shadeAmt.toFixed(3));
 
   const veilAmt = Math.min(1, overPx / Math.max(1, window.innerHeight * 0.55));
   $('#heroVeil')?.style.setProperty('--veil', veilAmt.toFixed(3));
 
-  // Dock Time-of-Day switcher compactly in top-right once hovering page content begins
-  const tod = $('#tod');
-  if (tod && inHoverPage !== lastDocked) {
-    lastDocked = inHoverPage;
-    tod.classList.toggle('is-docked', inHoverPage);
-    if (todMovePill) setTimeout(() => todMovePill($('.tod__btn.is-active')), 60);
-  }
-
-  // 2. Scroll cue & Skip pill (hide once page content starts hovering over the Sea Terrace)
-  $('#walkCue')?.classList.toggle('is-hidden', p > 0.05 || inHoverPage);
-  $('#skipWalk')?.classList.toggle('is-visible', p > 0.08 && p < 0.96 && !inHoverPage);
-
-  // 3. Interactive Chapter Rail (visible during walkthrough, hides cleanly once hovering sections enter)
-  const journey = $('#journey');
-  if (journey) {
-    journey.classList.toggle('is-visible', p > 0.055 && !inHoverPage);
-    $('#journeyFill').style.transform = `scaleY(${p.toFixed(3)})`;
-    const activeStep = p < 0.16 ? 0 : p < 0.40 ? 1 : p < 0.72 ? 2 : 3;
-    $$('.journey__step', journey).forEach((btn, idx) => btn.classList.toggle('is-active', idx === activeStep));
-  }
-
-  // 4. Dynamic Room Story Caption (shows up to 1.00 on Sea Terrace, then fades out cleanly as #intro hovers up)
-  const capEl = $('#roomCap');
-  if (capEl) {
-    const idx = inHoverPage ? -1 : ROOM_CAPS.findIndex((c) => p >= c.min && p <= (c.max === 0.98 ? 1.01 : c.max));
-    if (idx === -1) {
-      capEl.classList.remove('is-visible');
-      activeCapIdx = -1;
-    } else {
-      if (idx !== activeCapIdx) {
-        activeCapIdx = idx;
-        const c = ROOM_CAPS[idx];
-        $('#roomCapNum').textContent = c.num;
-        $('#roomCapTitle').textContent = c.title;
-        $('#roomCapDesc').textContent = c.desc;
-      }
-      capEl.classList.add('is-visible');
+  // 4. Subtle magnetic cursor cue ("Enter") when hovering the actual 3D bronze double doors
+  const cursor = $('#cursor');
+  const label = $('#cursorLabel');
+  if (cursor && label) {
+    if (doorHovered && p < 0.12 && !inHoverPage) {
+      cursor.classList.add('is-view');
+      label.textContent = 'Enter';
+    } else if (label.textContent === 'Enter') {
+      cursor.classList.remove('is-view');
+      label.textContent = '';
     }
   }
-
-  // 5. Update 3D-projected spatial hotspots
-  if (hsOut) {
-    hsOut.forEach((h) => {
-      const el = $('#' + h.id);
-      if (!el) return;
-      const visible = h.show && !inHoverPage;
-      el.classList.toggle('is-on', visible);
-      if (visible) {
-        el.style.left = `${h.x.toFixed(2)}%`;
-        el.style.top = `${h.y.toFixed(2)}%`;
-      } else {
-        el.classList.remove('is-open');
-      }
-    });
-  }
-  $('#hs-door')?.classList.toggle('is-peek', !!doorHovered && !inHoverPage);
 }
 
 async function initHero() {
@@ -270,7 +194,7 @@ async function initHero() {
   return new Promise((resolve) => {
     hero = createHero(canvas, {
       onReady: resolve,
-      onEnterClick: () => jumpToHeroProgress(0.54, 2.4),
+      onEnterClick: () => jumpToHeroProgress(0.98, 3.0),
       onFrame: handleHeroFrame,
     });
   });
@@ -278,11 +202,11 @@ async function initHero() {
 
 function heroIntro() {
   const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
-  if (hero) tl.to(hero.rig, { intro: 1, duration: reduceMotion ? 0 : 2.8, ease: 'power3.inOut' }, 0);
-  tl.to('.hero__title .word', { y: 0, duration: 1.5, stagger: 0.07 }, 0.6)
-    .to('[data-hero-fade]', { opacity: 1, y: 0, duration: 1.3, stagger: 0.09 }, 1.1)
-    .to('.nav', { opacity: 1, y: 0, duration: 1.1 }, 0.9)
-    .add(() => $('#anna').classList.add('is-ready'), 2.1);
+  if (hero) tl.to(hero.rig, { intro: 1, duration: reduceMotion ? 0 : 2.6, ease: 'power3.inOut' }, 0);
+  tl.to('.hero__title .word', { y: 0, duration: 1.45, stagger: 0.075 }, 0.55)
+    .to('[data-hero-fade]', { opacity: 1, y: 0, duration: 1.25, stagger: 0.09 }, 1.0)
+    .to('.nav', { opacity: 1, y: 0, duration: 1.1 }, 0.85)
+    .add(() => $('#anna').classList.add('is-ready'), 2.0);
 
   // 1. Scrub the 3D walkthrough from Courtyard (0%) -> Front Doors -> Great Salon -> Sea Terrace (100%)
   ScrollTrigger.create({
@@ -304,34 +228,17 @@ function heroIntro() {
     onLeaveBack: () => hero && hero.setPostScroll(0),
   });
 
-  // Interactive controls inside the walkthrough
-  $('#heroStepIn')?.addEventListener('click', () => jumpToHeroProgress(0.54, 2.4));
-  $('#hs-door')?.addEventListener('click', () => jumpToHeroProgress(0.54, 2.4));
-  $$('.journey__step').forEach((btn) => {
-    btn.addEventListener('click', () => jumpToHeroProgress(parseFloat(btn.dataset.jump), 1.9));
-  });
-  $$('.hs__btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const parent = btn.closest('.hs');
-      const open = !parent.classList.contains('is-open');
-      $$('.hs.is-open').forEach((x) => x.classList.remove('is-open'));
-      parent.classList.toggle('is-open', open);
-    });
-  });
+  // Primary CTA glides smoothly all the way inside onto the Sea Terrace
+  $('#heroStepIn')?.addEventListener('click', () => jumpToHeroProgress(0.98, 3.0));
 }
 
 function initTimeOfDay() {
   const btns = $$('.tod__btn');
   const pill = $('.tod__pill');
   const move = (b) => {
-    if (!b) return;
-    const i = btns.indexOf(b);
-    const horizontal = isMobile() || $('#tod')?.classList.contains('is-docked');
-    if (horizontal) pill.style.transform = `translateX(${b.offsetLeft - 4}px)`;
-    else pill.style.transform = `translateY(${i * (b.offsetHeight + 4)}px)`;
+    if (!b || !pill) return;
+    pill.style.transform = `translateX(${b.offsetLeft - 3}px)`;
   };
-  todMovePill = move;
   btns.forEach((b) => b.addEventListener('click', () => {
     btns.forEach((x) => x.classList.toggle('is-active', x === b));
     move(b);
@@ -507,17 +414,10 @@ function initAnimations() {
    ========================================================= */
 function initNav() {
   const nav = $('#nav');
-  let last = 0;
   ScrollTrigger.create({
     start: 0, end: 'max',
     onUpdate: (s) => {
-      const y = s.scroll();
-      const inHeroWalk = y < ($('#heroJourney')?.offsetHeight || 900) - 120;
-      nav.classList.toggle('is-scrolled', y > 40);
-      if (!document.body.classList.contains('menu-open')) {
-        nav.classList.toggle('is-hidden', !inHeroWalk && y > last && y > 500);
-      }
-      last = y;
+      nav.classList.toggle('is-scrolled', s.scroll() > 40);
     },
   });
   // active link
@@ -546,9 +446,8 @@ function initNav() {
   const es = {
     '.nav__link[href="#villas"]': 'Villas', '.nav__link[href="#destinations"]': 'Destinos', '.nav__link[href="#collections"]': 'Colecciones',
     '.nav__link[href="#concierge"]': 'Concierge', '.nav__link[href="#yachts"]': 'Yates y Jets', '.nav__link[href="#reviews"]': 'Opiniones',
-    '#navCta span': 'Planificar estancia', '#heroExplore span': 'Explorar villas', '#heroStepIn span': 'Entrar a la villa',
-    '.hero__sub': 'Haz scroll para cruzar las puertas de entrada, o descubre más de 200 villas seleccionadas con concierge dedicado.',
-    '#searchBtn span': 'Buscar villas',
+    '#navCta span': 'Planificar estancia', '#heroExplore span': 'Ver colección', '#heroStepIn span': 'Entrar',
+    '#heroEyebrowText': 'Palma de Mallorca · Colección Privada',
   };
   const en = {};
   Object.keys(es).forEach((k) => (en[k] = $(k)?.textContent));
@@ -778,66 +677,6 @@ function initModals() {
 }
 
 /* =========================================================
-   Search bar
-   ========================================================= */
-function initSearch() {
-  const today = new Date();
-  const fmtD = (d) => d.toISOString().slice(0, 10);
-  const ci = $('#checkin'), co = $('#checkout');
-  ci.min = fmtD(today);
-  ci.value = fmtD(new Date(today.getTime() + 7 * 864e5));
-  co.value = fmtD(new Date(today.getTime() + 14 * 864e5));
-  ci.addEventListener('change', () => {
-    co.min = ci.value;
-    if (co.value <= ci.value) co.value = fmtD(new Date(new Date(ci.value).getTime() + 7 * 864e5));
-  });
-
-  $$('[data-dd]').forEach((field) => {
-    const dd = $('.dd', field);
-    $('.search__value', field).addEventListener('click', (e) => {
-      e.stopPropagation();
-      $$('.dd.is-open').forEach((d) => d !== dd && d.classList.remove('is-open'));
-      dd.classList.toggle('is-open');
-    });
-    dd.addEventListener('click', (e) => e.stopPropagation());
-  });
-  document.addEventListener('click', () => $$('.dd.is-open').forEach((d) => d.classList.remove('is-open')));
-
-  $('#ddDest').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-dest]');
-    if (!b) return;
-    $$('#ddDest button').forEach((x) => x.classList.toggle('is-sel', x === b));
-    $('#destValue').textContent = b.dataset.dest;
-    $('#ddDest').classList.remove('is-open');
-  });
-  $('#ddPrice').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-price]');
-    if (!b) return;
-    $('#priceValue').textContent = b.dataset.price;
-    $('#ddPrice').classList.remove('is-open');
-  });
-  const g = { adults: 2, kids: 0 };
-  $('#ddGuests').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-step]');
-    if (!b) return;
-    const [k, d] = b.dataset.step.split(':');
-    g[k] = Math.max(k === 'adults' ? 1 : 0, Math.min(34, g[k] + +d));
-    $('#' + k).textContent = g[k];
-    const t = g.adults + g.kids;
-    $('#guestValue').textContent = `${t} guest${t > 1 ? 's' : ''}`;
-  });
-
-  $('#search').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const dest = $('#destValue').textContent;
-    const region = villas.find((v) => v.region === dest || v.place.includes(dest))?.region;
-    scrollTo('#villas');
-    setTimeout(() => filterVillas(region || 'all'), 1000);
-    toast(dest === 'All areas' ? 'Showing our latest villas' : region ? `Villas in ${dest}` : `${dest}: our team will send a tailored shortlist`);
-  });
-}
-
-/* =========================================================
    Concierge image swap
    ========================================================= */
 function initConcierge() {
@@ -890,7 +729,7 @@ function initAnna() {
   $('#annaFab').addEventListener('click', () => toggle(!root.classList.contains('is-open')));
   $('#annaClose').addEventListener('click', () => toggle(false));
   const replies = [
-    [/villa|stay|house|book/i, 'Lovely! Share your dates, group size and rough weekly budget, and I’ll send a shortlist of personally vetted villas within 24h. You can also use the search bar above.'],
+    [/villa|stay|house|book/i, 'Lovely! Share your dates, group size and rough weekly budget, and I’ll send a shortlist of personally vetted villas within 24h — or tap Plan my stay anytime.'],
     [/yacht|boat|sail|charter/i, 'We charter yachts, speedboats and catamarans across the Med, Indian Ocean and Caribbean. Boat concierge starts at €349. Shall I open an enquiry for you?'],
     [/chef|food|dinner|restaurant|table/i, 'Our private chefs include some of the world’s top culinary talent, and we can secure the hardest tables on the island. The Plus Concierge (€849) includes priority reservations.'],
     [/jet|heli|fly|flight/i, 'Private jet & helicopter coordination is part of our €849 travel planning service, aligned with your villa and transfers.'],
@@ -937,7 +776,6 @@ initAnimations();
 initPointer();
 initVillas();
 initModals();
-initSearch();
 initConcierge();
 initReviews();
 initAnna();
