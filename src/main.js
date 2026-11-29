@@ -127,37 +127,162 @@ function scrollTo(target) {
 }
 
 /* =========================================================
-   Hero (Three.js loaded lazily)
+   Hero (Three.js 3D Villa Walkthrough)
    ========================================================= */
 let hero = null;
+
+function jumpToHeroProgress(targetP, duration = 2.1) {
+  const wrap = $('#heroJourney');
+  if (!wrap) return;
+  const maxScroll = Math.max(1, wrap.offsetHeight - window.innerHeight);
+  const y = wrap.offsetTop + targetP * maxScroll;
+  if (lenis) lenis.scrollTo(y, { duration });
+  else window.scrollTo({ top: y, behavior: 'smooth' });
+}
+
+const ROOM_CAPS = [
+  {
+    min: 0.17, max: 0.42,
+    num: '02 · THE GRAND ENTRANCE',
+    title: 'Hand-vetted architecture & privacy',
+    desc: 'Every estate is inspected in person by our Palma team before it joins the collection.',
+  },
+  {
+    min: 0.42, max: 0.74,
+    num: '03 · THE GREAT SALON',
+    title: 'Spaces that feel truly like home',
+    desc: 'Sunlit living salons, private chefs & household teams tailored around how you travel.',
+  },
+  {
+    min: 0.74, max: 0.98,
+    num: '04 · THE SEA TERRACE',
+    title: 'One trip. Endless horizons',
+    desc: 'Step straight out to cliffside infinity pools, hidden coves & private yacht charters.',
+  },
+];
+
+let activeCapIdx = -1;
+
+function handleHeroFrame(p, hsOut, doorHovered) {
+  // 1. Fade & glide initial arrival headline + search bar as user walks toward front door
+  const content = $('#heroContent');
+  if (content && hero && hero.rig.intro > 0.95) {
+    const fade = Math.max(0, 1 - p / 0.13);
+    content.style.opacity = fade;
+    content.style.transform = `translate3d(0, ${-p * 340}px, 0)`;
+    content.style.pointerEvents = fade > 0.15 ? 'auto' : 'none';
+  }
+  const search = $('#search');
+  if (search) {
+    const away = p > 0.065;
+    if (away && !search.classList.contains('is-away')) {
+      $$('.dd.is-open').forEach((d) => d.classList.remove('is-open'));
+    }
+    search.classList.toggle('is-away', away);
+  }
+
+  // Soften dark left text scrim once inside the sunlit Salon & Sea Terrace
+  const shadeAmt = p < 0.20 ? 1 : Math.max(0.26, 1 - ((p - 0.20) / 0.25) * 0.74);
+  $('#heroShade')?.style.setProperty('--shade', shadeAmt.toFixed(3));
+
+  // 2. Scroll cue & Skip pill
+  $('#walkCue')?.classList.toggle('is-hidden', p > 0.05);
+  $('#skipWalk')?.classList.toggle('is-visible', p > 0.08 && p < 0.92);
+
+  // 3. Interactive Chapter Rail
+  const journey = $('#journey');
+  if (journey) {
+    journey.classList.toggle('is-visible', p > 0.055 && p < 0.985);
+    $('#journeyFill').style.transform = `scaleY(${p.toFixed(3)})`;
+    const activeStep = p < 0.16 ? 0 : p < 0.40 ? 1 : p < 0.72 ? 2 : 3;
+    $$('.journey__step', journey).forEach((btn, idx) => btn.classList.toggle('is-active', idx === activeStep));
+  }
+
+  // 4. Dynamic Room Story Caption
+  const capEl = $('#roomCap');
+  if (capEl) {
+    const idx = ROOM_CAPS.findIndex((c) => p >= c.min && p < c.max);
+    if (idx === -1) {
+      capEl.classList.remove('is-visible');
+      activeCapIdx = -1;
+    } else {
+      if (idx !== activeCapIdx) {
+        activeCapIdx = idx;
+        const c = ROOM_CAPS[idx];
+        $('#roomCapNum').textContent = c.num;
+        $('#roomCapTitle').textContent = c.title;
+        $('#roomCapDesc').textContent = c.desc;
+      }
+      capEl.classList.add('is-visible');
+    }
+  }
+
+  // 5. Update 3D-projected spatial hotspots
+  if (hsOut) {
+    hsOut.forEach((h) => {
+      const el = $('#' + h.id);
+      if (!el) return;
+      el.classList.toggle('is-on', h.show);
+      if (h.show) {
+        el.style.left = `${h.x.toFixed(2)}%`;
+        el.style.top = `${h.y.toFixed(2)}%`;
+      } else {
+        el.classList.remove('is-open');
+      }
+    });
+  }
+  $('#hs-door')?.classList.toggle('is-peek', !!doorHovered);
+}
+
 async function initHero() {
   const canvas = $('#heroCanvas');
-  const gl = document.createElement('canvas').getContext('webgl2');
+  const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
   if (!gl) {
-    $('#hero').style.background = 'url(images/villa-can-catalina.webp) center/cover';
+    $('#hero').style.background = 'url(images/s1-golden.webp) center/cover';
     return Promise.resolve();
   }
   const { createHero } = await import('./hero.js');
   return new Promise((resolve) => {
-    hero = createHero(canvas, { onReady: resolve });
+    hero = createHero(canvas, {
+      onReady: resolve,
+      onEnterClick: () => jumpToHeroProgress(0.54, 2.4),
+      onFrame: handleHeroFrame,
+    });
   });
 }
 
 function heroIntro() {
   const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
-  if (hero) tl.to(hero.rig, { intro: 1, duration: reduceMotion ? 0 : 4.2, ease: 'power3.inOut' }, 0);
-  tl.to('.hero__title .word', { y: 0, duration: 1.6, stagger: 0.08 }, 0.9)
-    .to('[data-hero-fade]', { opacity: 1, y: 0, duration: 1.4, stagger: 0.1 }, 1.5)
-    .to('.nav', { opacity: 1, y: 0, duration: 1.2 }, 1.2)
-    .add(() => $('#anna').classList.add('is-ready'), 2.6);
+  if (hero) tl.to(hero.rig, { intro: 1, duration: reduceMotion ? 0 : 2.8, ease: 'power3.inOut' }, 0);
+  tl.to('.hero__title .word', { y: 0, duration: 1.5, stagger: 0.07 }, 0.6)
+    .to('[data-hero-fade]', { opacity: 1, y: 0, duration: 1.3, stagger: 0.09 }, 1.1)
+    .to('.nav', { opacity: 1, y: 0, duration: 1.1 }, 0.9)
+    .add(() => $('#anna').classList.add('is-ready'), 2.1);
 
-  // scroll-linked camera dolly + content parallax
+  // Scrub the entire 420vh #heroJourney wrapper -> drives 3D camera from Courtyard through Front Doors & Salon to Sea Terrace
   ScrollTrigger.create({
-    trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true,
+    trigger: '#heroJourney',
+    start: 'top top',
+    end: 'bottom bottom',
+    scrub: true,
     onUpdate: (s) => hero && hero.setScroll(s.progress),
   });
-  gsap.to('.hero__content', { yPercent: -30, opacity: 0, ease: 'none', scrollTrigger: { trigger: '#hero', start: 'top top', end: '70% top', scrub: true } });
-  gsap.to('.tod', { opacity: 0, ease: 'none', scrollTrigger: { trigger: '#hero', start: '10% top', end: '40% top', scrub: true } });
+
+  // Interactive controls inside the walkthrough
+  $('#heroStepIn')?.addEventListener('click', () => jumpToHeroProgress(0.54, 2.4));
+  $('#hs-door')?.addEventListener('click', () => jumpToHeroProgress(0.54, 2.4));
+  $$('.journey__step').forEach((btn) => {
+    btn.addEventListener('click', () => jumpToHeroProgress(parseFloat(btn.dataset.jump), 1.9));
+  });
+  $$('.hs__btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const parent = btn.closest('.hs');
+      const open = !parent.classList.contains('is-open');
+      $$('.hs.is-open').forEach((x) => x.classList.remove('is-open'));
+      parent.classList.toggle('is-open', open);
+    });
+  });
 }
 
 function initTimeOfDay() {
@@ -165,7 +290,7 @@ function initTimeOfDay() {
   const pill = $('.tod__pill');
   const move = (b) => {
     const i = btns.indexOf(b);
-    if (isMobile()) pill.style.transform = `translateX(${b.offsetLeft - 6}px)`;
+    if (isMobile()) pill.style.transform = `translateX(${b.offsetLeft - 4}px)`;
     else pill.style.transform = `translateY(${i * (b.offsetHeight + 4)}px)`;
   };
   btns.forEach((b) => b.addEventListener('click', () => {
@@ -184,29 +309,68 @@ async function runLoader() {
   const counter = { v: 0 };
   const heroReady = initHero();
   const fake = gsap.to(counter, {
-    v: 92, duration: 1.8, ease: 'power2.out',
+    v: 92, duration: 1.6, ease: 'power2.out',
     onUpdate: () => { $('#loaderCount').textContent = Math.round(counter.v); gsap.set('#loaderBar', { scaleX: counter.v / 100 }); },
   });
   await Promise.all([heroReady, fake.then ? fake.then() : null, document.fonts ? document.fonts.ready : null]);
-  await gsap.to(counter, { v: 100, duration: 0.4, onUpdate: () => { $('#loaderCount').textContent = Math.round(counter.v); gsap.set('#loaderBar', { scaleX: counter.v / 100 }); } });
+  await gsap.to(counter, { v: 100, duration: 0.35, onUpdate: () => { $('#loaderCount').textContent = Math.round(counter.v); gsap.set('#loaderBar', { scaleX: counter.v / 100 }); } });
 
   gsap.set('.nav', { opacity: 0, y: -20 });
   const tl = gsap.timeline();
-  tl.to('.loader__inner', { opacity: 0, y: -30, duration: 0.6, ease: 'power3.in' })
-    .to('.loader', { clipPath: 'inset(0 0 100% 0)', duration: 1.1, ease: 'expo.inOut' }, '-=0.1')
+  tl.to('.loader__inner', { opacity: 0, y: -30, duration: 0.55, ease: 'power3.in' })
+    .to('.loader', { clipPath: 'inset(0 0 100% 0)', duration: 1.0, ease: 'expo.inOut' }, '-=0.1')
     .add(() => {
       document.body.classList.remove('is-loading');
       $('#loader').remove();
       lenis && lenis.start();
       ScrollTrigger.refresh();
     })
-    .add(heroIntro, '-=0.9');
+    .add(heroIntro, '-=0.85');
 }
 
 /* =========================================================
    Scroll animations
    ========================================================= */
 function initAnimations() {
+  // Scroll-scrubbed word-by-word manifesto illumination in #intro
+  const introStmt = $('.intro__statement');
+  if (introStmt) {
+    introStmt.classList.remove('split');
+    const words = [];
+    const wrapNode = (node, inEm) => {
+      node.childNodes.forEach((n) => {
+        if (n.nodeType === 3) {
+          n.textContent.split(/(\s+)/).forEach((part) => {
+            if (!part) return;
+            if (/^\s+$/.test(part)) words.push(' ');
+            else words.push(`<span class="iw">${inEm ? `<em>${part}</em>` : part}</span>`);
+          });
+        } else if (n.nodeName === 'EM') wrapNode(n, true);
+        else wrapNode(n, inEm);
+      });
+    };
+    wrapNode(introStmt, false);
+    introStmt.innerHTML = words.join('');
+    gsap.fromTo(
+      introStmt.querySelectorAll('.iw'),
+      { opacity: 0.2 },
+      {
+        opacity: 1,
+        stagger: 0.06,
+        ease: 'none',
+        scrollTrigger: { trigger: introStmt, start: 'top 84%', end: 'bottom 52%', scrub: 0.5 },
+      }
+    );
+  }
+
+  // Smoothly flatten architectural sheet corners as #intro docks at top of viewport
+  gsap.to('#intro', {
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    ease: 'none',
+    scrollTrigger: { trigger: '#intro', start: 'top 65%', end: 'top 8%', scrub: true },
+  });
+
   // split headings
   $$('.split').forEach((el) => {
     splitWords(el);
@@ -270,10 +434,12 @@ function initAnimations() {
     },
   });
 
-  // destinations horizontal scroll (desktop)
+  // destinations horizontal scroll + velocity skew (desktop)
   ScrollTrigger.matchMedia({
     '(min-width: 821px)': () => {
       const track = $('#destTrack');
+      const cards = $$('.dcard', track);
+      const skewQuick = cards.map((c) => gsap.quickTo(c, 'skewX', { duration: 0.45, ease: 'power3.out' }));
       const dist = () => track.scrollWidth - window.innerWidth;
       const tween = gsap.to(track, {
         x: () => -dist(), ease: 'none',
@@ -283,6 +449,8 @@ function initAnimations() {
             const i = Math.min(destinations.length, Math.floor(s.progress * destinations.length) + 1);
             $('#destIndex').textContent = String(i).padStart(2, '0');
             gsap.set('#destBar', { scaleX: 0.16 + s.progress * 0.84 });
+            const sk = gsap.utils.clamp(-4, 4, -s.getVelocity() / 650);
+            skewQuick.forEach((fn) => fn(sk));
           },
         },
       });
@@ -306,8 +474,11 @@ function initNav() {
     start: 0, end: 'max',
     onUpdate: (s) => {
       const y = s.scroll();
+      const inHeroWalk = y < ($('#heroJourney')?.offsetHeight || 900) - 120;
       nav.classList.toggle('is-scrolled', y > 40);
-      if (!document.body.classList.contains('menu-open')) nav.classList.toggle('is-hidden', y > last && y > 500);
+      if (!document.body.classList.contains('menu-open')) {
+        nav.classList.toggle('is-hidden', !inHeroWalk && y > last && y > 500);
+      }
       last = y;
     },
   });
@@ -337,8 +508,8 @@ function initNav() {
   const es = {
     '.nav__link[href="#villas"]': 'Villas', '.nav__link[href="#destinations"]': 'Destinos', '.nav__link[href="#collections"]': 'Colecciones',
     '.nav__link[href="#concierge"]': 'Concierge', '.nav__link[href="#yachts"]': 'Yates y Jets', '.nav__link[href="#reviews"]': 'Opiniones',
-    '#navCta span': 'Planificar estancia', '#heroExplore span': 'Explorar villas', '#heroEnquire span': 'Cuéntanos tus deseos',
-    '.hero__sub': 'Descubre una colección exclusiva de villas de lujo en los destinos más deseados del mundo, con una persona real a tu disposición durante toda la semana.',
+    '#navCta span': 'Planificar estancia', '#heroExplore span': 'Explorar villas', '#heroStepIn span': 'Entrar a la villa',
+    '.hero__sub': 'Haz scroll para cruzar las puertas de entrada, o descubre más de 200 villas seleccionadas con concierge dedicado.',
     '#searchBtn span': 'Buscar villas',
   };
   const en = {};
