@@ -23,17 +23,17 @@ const Z3 = -33.5;
 const MODES = {
   golden: {
     s1: 'images/s1-golden.webp', s2: 'images/s2-golden.webp', s3: 'images/s3-golden.webp',
-    mote: '#ffe0a8', glint: '#ffd596', glintInt: 0.24, doorTint: '#5a4332',
+    mote: '#ffe0a8', glint: '#ffd596', glintInt: 0.10, doorTint: '#5a4332',
     lightCol: '#ffbe78', lightInt: 2.2, ambCol: '#fff1dc', ambInt: 1.35,
   },
   dusk: {
     s1: 'images/s1-dusk.webp', s2: 'images/s2-dusk.webp', s3: 'images/s3-dusk.webp',
-    mote: '#ffb997', glint: '#e598c8', glintInt: 0.18, doorTint: '#483534',
+    mote: '#ffb997', glint: '#e598c8', glintInt: 0.06, doorTint: '#483534',
     lightCol: '#ff9d6c', lightInt: 2.6, ambCol: '#d9b8d4', ambInt: 1.05,
   },
   night: {
     s1: 'images/s1-night.webp', s2: 'images/s2-night.webp', s3: 'images/s3-night.webp',
-    mote: '#ffd699', glint: '#9ee6ff', glintInt: 0.22, doorTint: '#3a2c24',
+    mote: '#ffd699', glint: '#9ee6ff', glintInt: 0.03, doorTint: '#3a2c24',
     lightCol: '#ffb15e', lightInt: 3.1, ambCol: '#7b93c4', ambInt: 0.85,
   },
 };
@@ -563,8 +563,9 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   /* ==================================================================
      Pointer Interaction (Mouse Look-Around + 3D Door Raycast Hover/Click)
      ================================================================== */
-  const rig = { intro: reduceMotion ? 1 : 0, scroll: 0 };
+  const rig = { intro: reduceMotion ? 1 : 0, scroll: 0, post: 0 };
   let smoothScroll = 0;
+  let smoothPost = 0;
   const mouse = new THREE.Vector2(0, 0);
   const mouseLerp = new THREE.Vector2(0, 0);
   const raycaster = new THREE.Raycaster();
@@ -733,8 +734,12 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       keyLight.intensity = fromKeyInt + (toKeyInt - fromKeyInt) * k;
     }
 
-    // Buttery damped scroll progress & pointer parallax
-    smoothScroll += (rig.scroll - smoothScroll) * (1 - Math.pow(0.0004, dt));
+    // Buttery damped scroll progress & pointer parallax (fast-lock onto Sea Terrace if jumping straight to lower sections)
+    const inPost = (rig.post || 0) > 0.015;
+    if (inPost && smoothScroll < 0.90) smoothScroll = 0.90;
+    const scrollDamp = inPost ? 0.000002 : 0.0004;
+    smoothScroll += ((inPost ? 1 : rig.scroll) - smoothScroll) * (1 - Math.pow(scrollDamp, dt));
+    smoothPost += ((rig.post || 0) - smoothPost) * (1 - Math.pow(0.0006, dt));
     const p = smoothScroll;
 
     const idleX = reduceMotion ? 0 : Math.sin(t * 0.35) * 0.06;
@@ -757,15 +762,16 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     rightSlider.position.x = THREE.MathUtils.lerp(rightSlider.userData.closedX, rightSlider.userData.openX, terraceOpen);
 
     // 3. Compute Camera 3D Position & Look Target
+    // Once p reaches 1.0 (Sea Terrace), smoothPost gently glides 1.2m further out over the infinity pool across the whole page
     const introK = easeInOut(rig.intro);
-    const baseZ = sampleCameraZ(p, mob) + (1 - introK) * 4.2;
+    const baseZ = sampleCameraZ(p, mob) - smoothPost * 1.25 + (1 - introK) * 4.2;
 
-    // On desktop at p=0, start slightly left (-1.25m) so the villa entrance frames right-of-center beside the headline,
-    // then smoothly align dead-center onto the travertine walkway as soon as the user scrolls
     const centerAlign = smooth01(p, 0.0, 0.16);
     const startX = mob ? doorM : THREE.MathUtils.lerp(-1.25, doorM, centerAlign);
+    const postDriftX = Math.sin(smoothPost * Math.PI * 1.5) * 0.22;
     const baseY = THREE.MathUtils.lerp(-0.42, -0.88, smooth01(p, 0.0, 0.26))
-                + THREE.MathUtils.lerp(0.0, -0.18, smooth01(p, 0.68, 0.90));
+                + THREE.MathUtils.lerp(0.0, -0.18, smooth01(p, 0.68, 0.90))
+                + smoothPost * 0.08;
 
     // Reduce lateral mouse sway slightly while threading tight doorways so we never graze a jamb
     const nearDoor1 = 1 - 0.72 * Math.exp(-Math.pow((baseZ - 0.8) / 2.2, 2));
@@ -773,7 +779,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     const swayScale = nearDoor1 * nearDoor2 * (mob ? 0.35 : 1.0);
 
     camera.position.set(
-      startX + mouseLerp.x * 0.72 * swayScale,
+      startX + postDriftX + mouseLerp.x * 0.72 * swayScale,
       baseY + mouseLerp.y * 0.38 * swayScale + (1 - introK) * 0.6,
       baseZ
     );
@@ -781,7 +787,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     const lookAheadZ = baseZ - 11.0;
     const startLookX = mob ? doorM : THREE.MathUtils.lerp(0.55, doorM, centerAlign);
     camera.lookAt(
-      startLookX + mouseLerp.x * 0.95 * swayScale,
+      startLookX + postDriftX * 0.5 + mouseLerp.x * 0.95 * swayScale,
       baseY - 0.08 + mouseLerp.y * 0.55 * swayScale,
       lookAheadZ
     );
@@ -805,7 +811,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     // 5. Project 3D Spatial Hotspots to normalized screen coordinates for HTML pins
     if (onFrame) {
       const hsOut = HOTSPOTS_3D.map((h) => {
-        const inRange = p >= h.range[0] && p <= h.range[1];
+        const inRange = p >= h.range[0] && p <= h.range[1] && smoothPost < 0.02;
         if (!inRange) return { id: h.id, show: false, x: 0, y: 0 };
         projVec.copy(h.pos).project(camera);
         const onScreen = projVec.z < 1 && Math.abs(projVec.x) < 0.92 && Math.abs(projVec.y) < 0.88;
@@ -816,7 +822,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
           y: (-projVec.y * 0.5 + 0.5) * 100,
         };
       });
-      onFrame(p, hsOut, doorHovered);
+      onFrame(p, hsOut, doorHovered, smoothPost);
     }
   }
   tick();
@@ -824,6 +830,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   return {
     setTime,
     setScroll: (p) => (rig.scroll = THREE.MathUtils.clamp(p, 0, 1)),
+    setPostScroll: (q) => (rig.post = THREE.MathUtils.clamp(q, 0, 1)),
     rig,
   };
 }

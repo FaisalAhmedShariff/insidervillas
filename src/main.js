@@ -162,46 +162,70 @@ const ROOM_CAPS = [
 ];
 
 let activeCapIdx = -1;
+let todMovePill = null;
+let lastDocked = false;
 
 function handleHeroFrame(p, hsOut, doorHovered) {
+  const wrap = $('#heroJourney');
+  const maxWalk = wrap ? Math.max(1, wrap.offsetHeight - window.innerHeight) : 1;
+  const overPx = Math.max(0, window.scrollY - maxWalk);
+  const inHoverPage = overPx > 45;
+
   // 1. Fade & glide initial arrival headline + search bar as user walks toward front door
   const content = $('#heroContent');
-  if (content && hero && hero.rig.intro > 0.95) {
-    const fade = Math.max(0, 1 - p / 0.13);
-    content.style.opacity = fade;
-    content.style.transform = `translate3d(0, ${-p * 340}px, 0)`;
-    content.style.pointerEvents = fade > 0.15 ? 'auto' : 'none';
+  if (content) {
+    if (p > 0.005 || inHoverPage) {
+      const fade = inHoverPage ? 0 : Math.max(0, 1 - p / 0.13);
+      content.style.opacity = fade;
+      content.style.transform = `translate3d(0, ${-p * 340}px, 0)`;
+      content.style.pointerEvents = fade > 0.15 ? 'auto' : 'none';
+    } else if (hero && hero.rig.intro > 0.95) {
+      content.style.opacity = '1';
+      content.style.transform = 'translate3d(0, 0, 0)';
+      content.style.pointerEvents = 'auto';
+    }
   }
   const search = $('#search');
   if (search) {
-    const away = p > 0.065;
+    const away = p > 0.065 || inHoverPage;
     if (away && !search.classList.contains('is-away')) {
       $$('.dd.is-open').forEach((d) => d.classList.remove('is-open'));
     }
     search.classList.toggle('is-away', away);
   }
 
-  // Soften dark left text scrim once inside the sunlit Salon & Sea Terrace
-  const shadeAmt = p < 0.20 ? 1 : Math.max(0.26, 1 - ((p - 0.20) / 0.25) * 0.74);
+  // Soften hero directional text scrim once inside Salon & Sea Terrace; bring in subtle radial contrast veil as page content hovers over Sea Terrace
+  const shadeAmt = inHoverPage ? 0.18 : p < 0.20 ? 1 : Math.max(0.22, 1 - ((p - 0.20) / 0.25) * 0.78);
   $('#heroShade')?.style.setProperty('--shade', shadeAmt.toFixed(3));
 
-  // 2. Scroll cue & Skip pill
-  $('#walkCue')?.classList.toggle('is-hidden', p > 0.05);
-  $('#skipWalk')?.classList.toggle('is-visible', p > 0.08 && p < 0.92);
+  const veilAmt = Math.min(1, overPx / Math.max(1, window.innerHeight * 0.55));
+  $('#heroVeil')?.style.setProperty('--veil', veilAmt.toFixed(3));
 
-  // 3. Interactive Chapter Rail
+  // Dock Time-of-Day switcher compactly in top-right once hovering page content begins
+  const tod = $('#tod');
+  if (tod && inHoverPage !== lastDocked) {
+    lastDocked = inHoverPage;
+    tod.classList.toggle('is-docked', inHoverPage);
+    if (todMovePill) setTimeout(() => todMovePill($('.tod__btn.is-active')), 60);
+  }
+
+  // 2. Scroll cue & Skip pill (hide once page content starts hovering over the Sea Terrace)
+  $('#walkCue')?.classList.toggle('is-hidden', p > 0.05 || inHoverPage);
+  $('#skipWalk')?.classList.toggle('is-visible', p > 0.08 && p < 0.96 && !inHoverPage);
+
+  // 3. Interactive Chapter Rail (visible during walkthrough, hides cleanly once hovering sections enter)
   const journey = $('#journey');
   if (journey) {
-    journey.classList.toggle('is-visible', p > 0.055 && p < 0.985);
+    journey.classList.toggle('is-visible', p > 0.055 && !inHoverPage);
     $('#journeyFill').style.transform = `scaleY(${p.toFixed(3)})`;
     const activeStep = p < 0.16 ? 0 : p < 0.40 ? 1 : p < 0.72 ? 2 : 3;
     $$('.journey__step', journey).forEach((btn, idx) => btn.classList.toggle('is-active', idx === activeStep));
   }
 
-  // 4. Dynamic Room Story Caption
+  // 4. Dynamic Room Story Caption (shows up to 1.00 on Sea Terrace, then fades out cleanly as #intro hovers up)
   const capEl = $('#roomCap');
   if (capEl) {
-    const idx = ROOM_CAPS.findIndex((c) => p >= c.min && p < c.max);
+    const idx = inHoverPage ? -1 : ROOM_CAPS.findIndex((c) => p >= c.min && p <= (c.max === 0.98 ? 1.01 : c.max));
     if (idx === -1) {
       capEl.classList.remove('is-visible');
       activeCapIdx = -1;
@@ -222,8 +246,9 @@ function handleHeroFrame(p, hsOut, doorHovered) {
     hsOut.forEach((h) => {
       const el = $('#' + h.id);
       if (!el) return;
-      el.classList.toggle('is-on', h.show);
-      if (h.show) {
+      const visible = h.show && !inHoverPage;
+      el.classList.toggle('is-on', visible);
+      if (visible) {
         el.style.left = `${h.x.toFixed(2)}%`;
         el.style.top = `${h.y.toFixed(2)}%`;
       } else {
@@ -231,14 +256,14 @@ function handleHeroFrame(p, hsOut, doorHovered) {
       }
     });
   }
-  $('#hs-door')?.classList.toggle('is-peek', !!doorHovered);
+  $('#hs-door')?.classList.toggle('is-peek', !!doorHovered && !inHoverPage);
 }
 
 async function initHero() {
   const canvas = $('#heroCanvas');
   const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
   if (!gl) {
-    $('#hero').style.background = 'url(images/s1-golden.webp) center/cover';
+    $('#hero').style.background = 'url(images/s3-golden.webp) center/cover';
     return Promise.resolve();
   }
   const { createHero } = await import('./hero.js');
@@ -259,13 +284,24 @@ function heroIntro() {
     .to('.nav', { opacity: 1, y: 0, duration: 1.1 }, 0.9)
     .add(() => $('#anna').classList.add('is-ready'), 2.1);
 
-  // Scrub the entire 420vh #heroJourney wrapper -> drives 3D camera from Courtyard through Front Doors & Salon to Sea Terrace
+  // 1. Scrub the 3D walkthrough from Courtyard (0%) -> Front Doors -> Great Salon -> Sea Terrace (100%)
   ScrollTrigger.create({
     trigger: '#heroJourney',
     start: 'top top',
     end: 'bottom bottom',
     scrub: true,
     onUpdate: (s) => hero && hero.setScroll(s.progress),
+    onLeave: () => hero && hero.setScroll(1),
+  });
+
+  // 2. Once inside the Sea Terrace, subtly drift over the infinity pool as all page content hovers above it
+  ScrollTrigger.create({
+    trigger: '#intro',
+    start: 'top bottom',
+    end: 'max',
+    scrub: true,
+    onUpdate: (s) => hero && hero.setPostScroll(s.progress),
+    onLeaveBack: () => hero && hero.setPostScroll(0),
   });
 
   // Interactive controls inside the walkthrough
@@ -289,10 +325,13 @@ function initTimeOfDay() {
   const btns = $$('.tod__btn');
   const pill = $('.tod__pill');
   const move = (b) => {
+    if (!b) return;
     const i = btns.indexOf(b);
-    if (isMobile()) pill.style.transform = `translateX(${b.offsetLeft - 4}px)`;
+    const horizontal = isMobile() || $('#tod')?.classList.contains('is-docked');
+    if (horizontal) pill.style.transform = `translateX(${b.offsetLeft - 4}px)`;
     else pill.style.transform = `translateY(${i * (b.offsetHeight + 4)}px)`;
   };
+  todMovePill = move;
   btns.forEach((b) => b.addEventListener('click', () => {
     btns.forEach((x) => x.classList.toggle('is-active', x === b));
     move(b);
@@ -332,7 +371,34 @@ async function runLoader() {
    Scroll animations
    ========================================================= */
 function initAnimations() {
-  // Scroll-scrubbed word-by-word manifesto illumination in #intro
+  // 1. Register pinned horizontal #destinations FIRST (so pin-spacer height exists before downstream triggers measure positions)
+  ScrollTrigger.matchMedia({
+    '(min-width: 821px)': () => {
+      const track = $('#destTrack');
+      const cards = $$('.dcard', track);
+      const skewQuick = cards.map((c) => gsap.quickTo(c, 'skewX', { duration: 0.45, ease: 'power3.out' }));
+      const dist = () => track.scrollWidth - window.innerWidth;
+      const tween = gsap.to(track, {
+        x: () => -dist(), ease: 'none',
+        scrollTrigger: {
+          trigger: '#destinations', pin: '.dest__pin', start: 'top top', end: () => '+=' + dist(),
+          scrub: 0.8, invalidateOnRefresh: true, refreshPriority: 1,
+          onUpdate: (s) => {
+            const i = Math.min(destinations.length, Math.floor(s.progress * destinations.length) + 1);
+            $('#destIndex').textContent = String(i).padStart(2, '0');
+            gsap.set('#destBar', { scaleX: 0.16 + s.progress * 0.84 });
+            const sk = gsap.utils.clamp(-4, 4, -s.getVelocity() / 650);
+            skewQuick.forEach((fn) => fn(sk));
+          },
+        },
+      });
+      $$('.dcard img').forEach((img) => {
+        gsap.fromTo(img, { xPercent: -6 }, { xPercent: 6, ease: 'none', scrollTrigger: { trigger: img.parentElement, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } });
+      });
+    },
+  });
+
+  // 2. Scroll-scrubbed word-by-word manifesto illumination in #intro
   const introStmt = $('.intro__statement');
   if (introStmt) {
     introStmt.classList.remove('split');
@@ -353,23 +419,15 @@ function initAnimations() {
     introStmt.innerHTML = words.join('');
     gsap.fromTo(
       introStmt.querySelectorAll('.iw'),
-      { opacity: 0.2 },
+      { opacity: 0.25 },
       {
         opacity: 1,
         stagger: 0.06,
         ease: 'none',
-        scrollTrigger: { trigger: introStmt, start: 'top 84%', end: 'bottom 52%', scrub: 0.5 },
+        scrollTrigger: { trigger: introStmt, start: 'top 86%', end: 'bottom 52%', scrub: 0.5 },
       }
     );
   }
-
-  // Smoothly flatten architectural sheet corners as #intro docks at top of viewport
-  gsap.to('#intro', {
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-    ease: 'none',
-    scrollTrigger: { trigger: '#intro', start: 'top 65%', end: 'top 8%', scrub: true },
-  });
 
   // split headings
   $$('.split').forEach((el) => {
@@ -413,50 +471,30 @@ function initAnimations() {
   });
 
   // villa cards stagger in
-  gsap.from('.vcard', { y: 60, opacity: 0, duration: 1.1, ease: 'expo.out', stagger: 0.09, scrollTrigger: { trigger: '#villaGrid', start: 'top 94%', once: true } });
+  gsap.set('.vcard', { opacity: 0, y: 42 });
+  ScrollTrigger.batch('.vcard', {
+    start: 'top 98%',
+    once: true,
+    onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 1.0, ease: 'expo.out', stagger: 0.08, overwrite: true }),
+    onEnterBack: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.8, ease: 'expo.out', stagger: 0.05, overwrite: true }),
+  });
 
   // badge rotation boost on scroll
   gsap.to('.badge-rot', { rotate: 180, ease: 'none', scrollTrigger: { trigger: '#experience', start: 'top bottom', end: 'bottom top', scrub: true } });
 
-  // cinematic reveal
+  // cinematic framed window (expands into a hovering panoramic frame leaving the Sea Terrace visible around all 4 edges)
   const frame = $('.cine__frame');
   const text = $('.cine__text');
   ScrollTrigger.create({
     trigger: '#cine', start: 'top top', end: 'bottom bottom', scrub: true,
     onUpdate: ({ progress: p }) => {
       const k = gsap.parseEase('power2.inOut')(Math.min(p / 0.6, 1));
-      frame.style.setProperty('--ci', `${22 * (1 - k)}%`);
-      frame.style.setProperty('--cx', `${30 * (1 - k)}%`);
-      frame.style.setProperty('--cr', `${24 * (1 - k)}px`);
-      frame.style.setProperty('--cs', 1.3 - 0.3 * k);
-      frame.style.setProperty('--co', 0.4 * k);
-      text.style.setProperty('--ct', Math.max(0, Math.min((p - 0.45) / 0.3, 1)));
-    },
-  });
-
-  // destinations horizontal scroll + velocity skew (desktop)
-  ScrollTrigger.matchMedia({
-    '(min-width: 821px)': () => {
-      const track = $('#destTrack');
-      const cards = $$('.dcard', track);
-      const skewQuick = cards.map((c) => gsap.quickTo(c, 'skewX', { duration: 0.45, ease: 'power3.out' }));
-      const dist = () => track.scrollWidth - window.innerWidth;
-      const tween = gsap.to(track, {
-        x: () => -dist(), ease: 'none',
-        scrollTrigger: {
-          trigger: '#destinations', pin: '.dest__pin', start: 'top top', end: () => '+=' + dist(), scrub: 0.8, invalidateOnRefresh: true,
-          onUpdate: (s) => {
-            const i = Math.min(destinations.length, Math.floor(s.progress * destinations.length) + 1);
-            $('#destIndex').textContent = String(i).padStart(2, '0');
-            gsap.set('#destBar', { scaleX: 0.16 + s.progress * 0.84 });
-            const sk = gsap.utils.clamp(-4, 4, -s.getVelocity() / 650);
-            skewQuick.forEach((fn) => fn(sk));
-          },
-        },
-      });
-      $$('.dcard img').forEach((img) => {
-        gsap.fromTo(img, { xPercent: -6 }, { xPercent: 6, ease: 'none', scrollTrigger: { trigger: img.parentElement, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } });
-      });
+      frame.style.setProperty('--ci', `${24 - 14 * k}%`);
+      frame.style.setProperty('--cx', `${28 - 21 * k}%`);
+      frame.style.setProperty('--cr', `28px`);
+      frame.style.setProperty('--cs', 1.26 - 0.22 * k);
+      frame.style.setProperty('--co', 0.18 + 0.26 * k);
+      text.style.setProperty('--ct', Math.max(0, Math.min((p - 0.42) / 0.3, 1)));
     },
   });
 
