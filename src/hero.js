@@ -1,27 +1,15 @@
 /**
- * Insider Villas — Hyper-Realistic 3D Architectural Walkthrough Hero
+ * Insider Villas — Native Dual-Aspect (2K 16:9 Desktop + 2K 9:16 Portrait) 3D Architectural Hero
  *
- * Coaxial 3-stage Three.js architectural portal & depth-relief system:
- *   Stage 1 (z =   0.0): Symmetrical Mallorcan Courtyard & Grand Entrance
- *     - Tailored 3D courtyard depth relief (forecourt walkway, U-shaped limestone wings, cedar eaves)
- *     - Exact-UV texture-mapped 3D solid-bronze double doors (seamless pixel match + 8.5cm 3D slab depth + dynamic brushed-bronze specular)
- *     - Analytic metallic-reflection 3D champagne-brass pull hardware
- *     - Preserved double-height crystal chandelier & warm amber sidelights with living glass reflections
- *     - 3D honed-travertine foyer vestibule bridging into the Great Salon
- *     - Exact-coping Fresnel normal-mapped courtyard reflecting pools & gentle Mediterranean olive-breeze sway
- *   Stage 2 (z = -16.5): Double-Height Great Salon
- *     - 3D wrap-around room relief (sofas, rugs, exposed timber trusses, mezzanine railings)
- *     - 3D Fresnel-glass & brushed-bronze pocket-sliding terrace doors that part smoothly on scroll
- *     - Seamless optical cross-dissolve into Stage 3 as the camera steps across the terrace threshold
- *   Stage 3 (z = -33.5): Cliffside Infinity Pool & Mediterranean Horizon (Persistent Full-Page Backdrop)
- *     - Multi-plane 3D terrace relief (loungers, stone loggias, olive trees vs deep sea horizon)
- *     - Dual-octave wave-normal infinity pool with Schlick-Fresnel sky reflections, underwater caustics & infinity-edge weir shimmer
+ * Engineered for razor-sharp 1:1 Retina clarity & physical realism on both desktop and mobile:
+ *   - Native 2064x1152 (Desktop 16:9) & 1152x2064 (Mobile 9:16) architectural plates across Golden Hour, Dusk & Night
+ *   - Infinite-resolution fwidth() SDF bespoke brushed-bronze 3D double doors (8.5cm slab thickness, 4 recessed panels,
+ *     satin-brass horizontal inlays, 600x brushed micro-grain, and single pair of 3D champagne-brass pull bars — zero pixel blur at any zoom!)
+ *   - Zero roofline distortion (100% straight horizontal eaves, mullions & stone copings) + tactile honed-stone micro-grain
+ *   - Enclosed 3D travertine & Venetian-plaster foyer vestibule bridging into the Great Salon
+ *   - True pocket-mullion 3D Fresnel-glass sliding terrace doors opening onto the persistent Cliffside Infinity Pool Sea Terrace
  */
 import * as THREE from 'three';
-
-const IMG_ASPECT = 1376 / 768;
-const STAGE_W = 35.5;
-const STAGE_H = STAGE_W / IMG_ASPECT; // ~19.814m
 
 const Z1 = 0.0;
 const Z2 = -16.5;
@@ -29,29 +17,32 @@ const Z3 = -33.5;
 
 const MODES = {
   golden: {
-    s1: 'images/s1-golden.webp', s2: 'images/s2-golden.webp', s3: 'images/s3-golden.webp',
-    mote: '#ffe3ad', skyRefl: '#ffd89c', waterDeep: '#134b54', caustic: '#7ce8ea',
-    glint: '#ffe0a6', glintInt: 0.14,
-    foyerCol: '#e89d4c', stoneCol: '#ba8f6a', brassHi: '#f8d794', brassMid: '#be8b3d', brassLo: '#4a2f10',
+    desk: { s1: 'images/s1-golden.webp', s2: 'images/s2-golden.webp', s3: 'images/s3-golden.webp' },
+    mob:  { s1: 'images/s1-mob-golden.webp', s2: 'images/s2-mob-golden.webp', s3: 'images/s3-mob-golden.webp' },
+    mote: '#ffe3ad', skyRefl: '#ffd89c', caustic: '#7ce8ea',
+    glint: '#ffe0a6', glintInt: 0.13,
+    doorBase: '#201a16', doorPanel: '#28201b',
+    foyerCol: '#e89d4c', stoneCol: '#ba8f6a', brassHi: '#f8d794', brassMid: '#c49245', brassLo: '#4a2f10',
   },
   dusk: {
-    s1: 'images/s1-dusk.webp', s2: 'images/s2-dusk.webp', s3: 'images/s3-dusk.webp',
-    mote: '#ffc0a4', skyRefl: '#e39ec9', waterDeep: '#16384d', caustic: '#6ec3df',
-    glint: '#f0a8cf', glintInt: 0.10,
+    desk: { s1: 'images/s1-dusk.webp', s2: 'images/s2-dusk.webp', s3: 'images/s3-dusk.webp' },
+    mob:  { s1: 'images/s1-mob-dusk.webp', s2: 'images/s2-mob-dusk.webp', s3: 'images/s3-mob-dusk.webp' },
+    mote: '#ffc0a4', skyRefl: '#e39ec9', caustic: '#6ec3df',
+    glint: '#f0a8cf', glintInt: 0.09,
+    doorBase: '#1b1517', doorPanel: '#231b1d',
     foyerCol: '#de8e48', stoneCol: '#8a685b', brassHi: '#f5cfa0', brassMid: '#b58045', brassLo: '#3f2715',
   },
   night: {
-    s1: 'images/s1-night.webp', s2: 'images/s2-night.webp', s3: 'images/s3-night.webp',
-    mote: '#ffd89c', skyRefl: '#6f8ec2', waterDeep: '#0b2d3d', caustic: '#5fd4e8',
+    desk: { s1: 'images/s1-night.webp', s2: 'images/s2-night.webp', s3: 'images/s3-night.webp' },
+    mob:  { s1: 'images/s1-mob-night.webp', s2: 'images/s2-mob-night.webp', s3: 'images/s3-mob-night.webp' },
+    mote: '#ffd89c', skyRefl: '#6f8ec2', caustic: '#5fd4e8',
     glint: '#a8e6ff', glintInt: 0.05,
+    doorBase: '#16110e', doorPanel: '#1d1612',
     foyerCol: '#e59a45', stoneCol: '#574133', brassHi: '#f7d58c', brassMid: '#b08036', brassLo: '#33200d',
   },
 };
 
-const uvToX = (u) => (u - 0.5) * STAGE_W;
-const uvToY = (v) => (v - 0.5) * STAGE_H;
-
-/* Shared GLSL helper functions: organic 2D wave & subtle micro-contrast */
+/* Shared GLSL helpers: multi-wave water gradient & procedural tactile stone micro-grain */
 const GLSL_COMMON = /* glsl */ `
   vec2 waveGrad(vec2 p, float t) {
     float w1 = sin(p.y * 1.0 - t * 1.35 + sin(p.x * 0.65 + t * 0.55) * 1.4);
@@ -59,15 +50,81 @@ const GLSL_COMMON = /* glsl */ `
     float w3 = sin((p.x + p.y * 0.7) * 2.1 - t * 1.8);
     return vec2(w1 * 0.55 + w3 * 0.25, w2 * 0.55 - w3 * 0.25);
   }
+  float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+  }
+  float stoneMicroGrain(vec2 uv) {
+    vec2 g = uv * vec2(420.0, 320.0);
+    vec2 id = floor(g);
+    vec2 f = fract(g);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(id);
+    float b = hash21(id + vec2(1.0, 0.0));
+    float c = hash21(id + vec2(0.0, 1.0));
+    float d = hash21(id + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) - 0.5;
+  }
 `;
 
 export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
-  const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
+  const isPortraitInit = (window.innerWidth / Math.max(1, window.innerHeight)) < 0.85;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Sub-pixel measured layout profile for Native 16:9 Desktop (2064x1152) vs Native 9:16 Portrait (1152x2064)
+  const CFG = isPortraitInit
+    ? {
+        portrait: true,
+        W: 14.8,
+        H: 14.8 * (2064 / 1152) * 1.045, // Tall 9:19.5-friendly headroom so full wings & loungers fit horizontally
+        doorUL: 0.4360, doorUM: 0.4992, doorUR: 0.5625,
+        doorVB: 0.4518, doorVT: 0.5638,
+        foyerBox: [0.380, 0.620, 0.445, 0.660],
+        poolTop1: 0.435,
+        poolInL1: [0.105, 0.365], poolOutL1: [-0.04, 0.220],
+        poolInR1: [0.895, 0.635], poolOutR1: [1.04, 0.780],
+        terrUL: 0.4080, terrUR: 0.5950, terrVB: 0.4110, terrVT: 0.5570,
+        salonWallBox: [0.210, 0.790, 0.400, 0.655],
+        s2Y: -0.15,
+        s3Y: -0.35,
+        z3: -45.5,
+        poolTop3: 0.468,
+        poolL3: [0.020, 0.382], poolR3: [0.980, 0.618],
+        seaTop3: 0.522,
+        zStart: 26.8,
+        zEnd: -19.8,
+        fov: 52,
+      }
+    : {
+        portrait: false,
+        W: 35.5,
+        H: 35.5 * (1152 / 2064), // 19.814m (exact 16:9 aspect)
+        doorUL: 0.4702, doorUM: 0.5000, doorUR: 0.5298,
+        doorVB: 0.3659, doorVT: 0.5380,
+        foyerBox: [0.428, 0.572, 0.355, 0.715],
+        poolTop1: 0.346,
+        poolInL1: [0.205, 0.395], poolOutL1: [0.005, 0.326],
+        poolInR1: [0.795, 0.605], poolOutR1: [0.995, 0.674],
+        terrUL: 0.4415, terrUR: 0.5585, terrVB: 0.3320, terrVT: 0.6040,
+        salonWallBox: [0.315, 0.685, 0.325, 0.790],
+        s2Y: -0.24,
+        s3Y: -1.05,
+        z3: -33.5,
+        poolTop3: 0.435,
+        poolL3: [0.168, 0.398], poolR3: [0.832, 0.602],
+        seaTop3: 0.528,
+        zStart: 16.4,
+        zEnd: -19.8,
+        fov: 48,
+      };
+
+  const uvToX = (u) => (u - 0.5) * CFG.W;
+  const uvToY = (v) => (v - 0.5) * CFG.H;
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: !isMobile(),
+    antialias: !CFG.portrait,
     powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -76,7 +133,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   renderer.toneMappingExposure = 1.01;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(isMobile() ? 54 : 48, 1, 0.08, 95);
+  const camera = new THREE.PerspectiveCamera(CFG.fov, 1, 0.08, 140);
 
   /* ---------------- Texture Loader & Multi-Mood Cache ---------------- */
   const loader = new THREE.TextureLoader();
@@ -101,18 +158,18 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
 
   async function loadMode(mode) {
     if (texCache[mode].loaded) return texCache[mode];
+    const set = CFG.portrait ? MODES[mode].mob : MODES[mode].desk;
     const [s1, s2, s3] = await Promise.all([
-      loadOne(MODES[mode].s1),
-      loadOne(MODES[mode].s2),
-      loadOne(MODES[mode].s3),
+      loadOne(set.s1),
+      loadOne(set.s2),
+      loadOne(set.s3),
     ]);
     texCache[mode] = { s1, s2, s3, loaded: true };
     return texCache[mode];
   }
 
   /* ==================================================================
-     Analytic Studio-Environment Champagne Brass Shader (for 3D Hardware)
-     Never renders black — computes realistic sky/horizon/travertine metallic sheen
+     Analytic Studio-Environment Satin Champagne-Brass Shader (3D Hardware)
      ================================================================== */
   const brassUniforms = {
     uHi: { value: new THREE.Color(MODES.golden.brassHi) },
@@ -141,15 +198,13 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(vViewDir);
         vec3 R = reflect(-V, N);
-        // Analytic architectural environment lookup (warm travertine below, bright horizon band, soft sky above)
         float horizon = exp(-pow(R.y * 3.2, 2.0));
         vec3 env = mix(uLo, uMid, smoothstep(-0.7, 0.35, R.y));
-        env = mix(env, uHi, horizon * 0.72);
-        // Crisp anisotropic brushed specular + Fresnel rim
+        env = mix(env, uHi, horizon * 0.70);
         vec3 H = normalize(uLightDir + V);
         float spec = pow(max(dot(N, H), 0.0), 42.0);
         float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-        vec3 col = env + uHi * (spec * 0.85 + fres * 0.28);
+        vec3 col = env + uHi * (spec * 0.82 + fres * 0.25);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -159,26 +214,17 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
 
   /* ==================================================================
      STAGE 1: Symmetrical Mallorcan Courtyard & Grand Entrance (z = 0)
-     Sub-pixel measured double-door UVs on 1376x768 plates:
-       Left leaf:  u [0.4702, 0.5000], uvY [0.3659, 0.5380]
-       Right leaf: u [0.5000, 0.5298], uvY [0.3659, 0.5380]
      ================================================================== */
   const stage1Group = new THREE.Group();
   stage1Group.position.set(0, 0, Z1);
   scene.add(stage1Group);
 
-  const DOOR_U_L = 0.4702;
-  const DOOR_U_M = 0.5000;
-  const DOOR_U_R = 0.5298;
-  const DOOR_V_B = 0.3659;
-  const DOOR_V_T = 0.5380;
-
-  const doorL = uvToX(DOOR_U_L);
-  const doorM = uvToX(DOOR_U_M); // 0.0 (exact center)
-  const doorR = uvToX(DOOR_U_R);
-  const doorB = uvToY(DOOR_V_B);
-  const doorT = uvToY(DOOR_V_T);
-  const leafW = doorM - doorL;
+  const doorL = uvToX(CFG.doorUL);
+  const doorM = uvToX(CFG.doorUM);
+  const doorR = uvToX(CFG.doorUR);
+  const doorB = uvToY(CFG.doorVB);
+  const doorT = uvToY(CFG.doorVT);
+  const leafW = (doorR - doorL) * 0.5;
   const leafH = doorT - doorB;
 
   const s1Uniforms = {
@@ -191,8 +237,9 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     uBreeze: { value: reduceMotion ? 0.0 : 1.0 },
   };
 
+  const [fbL, fbR, fbB, fbT] = CFG.foyerBox;
   const s1Mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(STAGE_W, STAGE_H, 88, 50),
+    new THREE.PlaneGeometry(CFG.W, CFG.H, 88, 56),
     new THREE.ShaderMaterial({
       uniforms: s1Uniforms,
       transparent: true,
@@ -202,20 +249,17 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         void main() {
           vUv = uv;
           vec3 p = position;
-          // Keep central glazed entrance bay [0.428..0.572, 0.355..0.715] locked razor-flat at z=0
-          float dx = max(max(0.428 - uv.x, uv.x - 0.572), 0.0);
-          float dy = max(max(0.355 - uv.y, uv.y - 0.715), 0.0);
-          float away = smoothstep(0.0, 0.075, length(vec2(dx * 1.5, dy)));
+          // Keep entire central architectural pavilion & rooflines 100% straight (zero banana curve on eaves!)
+          float dx = max(max(${fbL.toFixed(3)} - uv.x, uv.x - ${fbR.toFixed(3)}), 0.0);
+          float dy = max(max(${fbB.toFixed(3)} - uv.y, uv.y - ${fbT.toFixed(3)}), 0.0);
+          float away = smoothstep(0.0, 0.065, length(vec2(dx * 1.4, dy)));
 
-          // 3D Courtyard architecture relief:
-          // 1) Forecourt travertine walkway & twin reflecting pools stretch +4.5m toward viewer
-          float forecourt = pow(max(0.0, (0.366 - uv.y) / 0.366), 1.38) * 4.5;
-          // 2) Left & right limestone wings + cypresses wrap forward +2.25m
-          float wings = pow(smoothstep(0.14, 0.50, abs(uv.x - 0.5)), 1.45) * 2.25 * smoothstep(0.90, 0.74, uv.y);
-          // 3) Cedar roof eaves subtle overhang
-          float eaves = smoothstep(0.68, 0.80, uv.y) * smoothstep(0.90, 0.82, uv.y) * 0.65;
+          // Forecourt travertine walkway & reflecting pools project naturally forward in 3D (+3.8m)
+          float forecourt = pow(max(0.0, (${CFG.doorVB.toFixed(4)} - uv.y) / ${CFG.doorVB.toFixed(4)}), 1.35) * 3.8;
+          // Side olive gardens & lower wings wrap subtly without bending upper roof beams
+          float sideWrap = pow(smoothstep(0.24, 0.50, abs(uv.x - 0.5)), 1.5) * 1.65 * smoothstep(0.66, 0.45, uv.y);
 
-          p.z += (forecourt + wings + eaves) * away;
+          p.z += (forecourt + sideWrap) * away;
           vec4 wp = modelMatrix * vec4(p, 1.0);
           vWorldPos = wp.xyz;
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -230,99 +274,92 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         varying vec3 vWorldPos;
         ${GLSL_COMMON}
 
-        // Exact perspective-locked courtyard reflecting pool mask (feathered cleanly inside stone coping!)
         float courtyardPoolMask(vec2 uv) {
-          float inY = smoothstep(0.004, 0.025, uv.y) * smoothstep(0.340, 0.312, uv.y);
-          float t = clamp(uv.y / 0.346, 0.0, 1.0);
-          float innerL = mix(0.205, 0.395, t);
-          float outerL = mix(0.005, 0.326, t);
-          float innerR = mix(0.795, 0.605, t);
-          float outerR = mix(0.995, 0.674, t);
+          float inY = smoothstep(0.005, 0.028, uv.y) * smoothstep(${CFG.poolTop1.toFixed(3)}, ${(CFG.poolTop1 - 0.028).toFixed(3)}, uv.y);
+          float t = clamp(uv.y / ${CFG.poolTop1.toFixed(3)}, 0.0, 1.0);
+          float innerL = mix(${CFG.poolInL1[0].toFixed(3)}, ${CFG.poolInL1[1].toFixed(3)}, t);
+          float outerL = mix(${CFG.poolOutL1[0].toFixed(3)}, ${CFG.poolOutL1[1].toFixed(3)}, t);
+          float innerR = mix(${CFG.poolInR1[0].toFixed(3)}, ${CFG.poolInR1[1].toFixed(3)}, t);
+          float outerR = mix(${CFG.poolOutR1[0].toFixed(3)}, ${CFG.poolOutR1[1].toFixed(3)}, t);
           float leftP  = smoothstep(outerL, outerL + 0.026, uv.x) * smoothstep(innerL, innerL - 0.026, uv.x);
           float rightP = smoothstep(innerR, innerR + 0.026, uv.x) * smoothstep(outerR, outerR - 0.026, uv.x);
           return inY * max(leftP, rightP);
         }
 
-        // Strict olive & cypress foliage mask (avoids stone walls, eaves, and mullions)
         float foliageMask(vec2 uv) {
-          float oliveL = smoothstep(0.00, 0.05, uv.x) * smoothstep(0.34, 0.27, uv.x)
-                       * smoothstep(0.36, 0.42, uv.y) * smoothstep(0.66, 0.57, uv.y);
-          float oliveR = smoothstep(0.66, 0.73, uv.x) * smoothstep(1.00, 0.95, uv.x)
-                       * smoothstep(0.36, 0.42, uv.y) * smoothstep(0.66, 0.57, uv.y);
-          float cypL = exp(-pow((uv.x - 0.156) / 0.018, 2.0)) * smoothstep(0.45, 0.55, uv.y) * smoothstep(0.84, 0.76, uv.y);
-          float cypR = exp(-pow((uv.x - 0.844) / 0.018, 2.0)) * smoothstep(0.45, 0.55, uv.y) * smoothstep(0.84, 0.76, uv.y);
-          return clamp(oliveL + oliveR + cypL + cypR, 0.0, 1.0);
+          float oliveL = smoothstep(0.00, 0.04, uv.x) * smoothstep(0.26, 0.19, uv.x)
+                       * smoothstep(0.38, 0.44, uv.y) * smoothstep(0.60, 0.53, uv.y);
+          float oliveR = smoothstep(0.74, 0.81, uv.x) * smoothstep(1.00, 0.96, uv.x)
+                       * smoothstep(0.38, 0.44, uv.y) * smoothstep(0.60, 0.53, uv.y);
+          return clamp(oliveL + oliveR, 0.0, 1.0);
         }
 
         void main() {
           vec2 uv = vUv;
 
-          // 1. Cut ONLY the exact hinged double-door opening so chandelier & warm golden sidelights stay 100% intact!
-          float inDoorX = step(${DOOR_U_L.toFixed(4)}, uv.x) * step(uv.x, ${DOOR_U_R.toFixed(4)});
-          float inDoorY = step(${DOOR_V_B.toFixed(4)}, uv.y) * step(uv.y, ${DOOR_V_T.toFixed(4)});
+          // 1. Cut ONLY the exact hinged double-door aperture so crystal chandelier & warm amber sidelights stay 100% intact!
+          float inDoorX = step(${CFG.doorUL.toFixed(4)}, uv.x) * step(uv.x, ${CFG.doorUR.toFixed(4)});
+          float inDoorY = step(${CFG.doorVB.toFixed(4)}, uv.y) * step(uv.y, ${CFG.doorVT.toFixed(4)});
           if (inDoorX * inDoorY > 0.5) discard;
 
-          // 2. Subtle Mediterranean breeze in olive & cypress canopies
+          // 2. Gentle Mediterranean breeze in outer olive canopies
           float fol = foliageMask(uv) * uBreeze;
           if (fol > 0.001) {
             float gust = sin(uTime * 1.35 + uv.x * 18.0 + uv.y * 11.0) * 0.65
-                       + sin(uTime * 2.6 - uv.y * 27.0 + uv.x * 9.0) * 0.35;
-            uv.x += gust * 0.0014 * fol;
-            uv.y += cos(uTime * 1.7 + uv.x * 22.0) * 0.0007 * fol;
+                       + sin(uTime * 2.5 - uv.y * 25.0 + uv.x * 9.0) * 0.35;
+            uv.x += gust * 0.0012 * fol;
+            uv.y += cos(uTime * 1.65 + uv.x * 20.0) * 0.0006 * fol;
           }
 
-          // 3. Subtle high-altitude cloud drift strictly above the villa rooflines
-          float sky = smoothstep(0.86, 0.93, uv.y) + smoothstep(0.79, 0.85, uv.y) * smoothstep(0.28, 0.35, uv.x) * smoothstep(0.72, 0.65, uv.x);
-          uv.x += clamp(sky, 0.0, 1.0) * sin(uTime * 0.045) * 0.0035 * uBreeze;
+          // 3. Subtle cloud drift strictly in upper sky
+          float sky = smoothstep(0.78, 0.88, uv.y);
+          uv.x += sky * sin(uTime * 0.04) * 0.0028 * uBreeze;
 
-          // 4. Physically-inspired courtyard reflecting pool ripples & Fresnel sky sheen
+          // 4. Courtyard reflecting pool ripples strictly inside stone coping
           float pMask = courtyardPoolMask(vUv);
           vec2 wGrad = vec2(0.0);
           if (pMask > 0.001) {
-            float perspScale = mix(55.0, 140.0, clamp(vUv.y / 0.35, 0.0, 1.0));
-            wGrad = waveGrad(vec2(vUv.x * 38.0, vUv.y * perspScale), uTime);
-            uv += wGrad * vec2(0.0022, 0.0015) * pMask;
+            float perspScale = mix(52.0, 135.0, clamp(vUv.y / ${CFG.poolTop1.toFixed(3)}, 0.0, 1.0));
+            wGrad = waveGrad(vec2(vUv.x * 36.0, vUv.y * perspScale), uTime);
+            uv += wGrad * vec2(0.0020, 0.0013) * pMask;
           }
 
-          vec4 colA = texture2D(uTexA, clamp(uv, 0.001, 0.999));
-          vec4 colB = texture2D(uTexB, clamp(uv, 0.001, 0.999));
-          vec3 col = mix(colA.rgb, colB.rgb, uMorph);
+          vec3 colA = texture2D(uTexA, clamp(uv, 0.001, 0.999)).rgb;
+          vec3 colB = texture2D(uTexB, clamp(uv, 0.001, 0.999)).rgb;
+          vec3 col = mix(colA, colB, uMorph);
 
-          // Fresnel sky & warm soffit reflection shimmer on courtyard pools
+          // 5. High-frequency tactile travertine & limestone micro-detail as camera walks closer (prevents close-up blur!)
+          float camDist = length(cameraPosition - vWorldPos);
+          float closeBoost = smoothstep(18.0, 3.0, camDist) * (1.0 - pMask) * (1.0 - sky);
+          if (closeBoost > 0.01) {
+            float mg = stoneMicroGrain(vUv);
+            col *= 1.0 + mg * 0.055 * closeBoost;
+          }
+
+          // Fresnel sky & warm soffit shimmer on courtyard pools
           if (pMask > 0.001) {
             vec3 N = normalize(vec3(wGrad * 0.22, 1.0));
             vec3 V = normalize(cameraPosition - vWorldPos);
             float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-            float crest = smoothstep(0.32, 0.85, wGrad.x * 0.6 + wGrad.y * 0.6);
-            col += uSkyRefl * fresnel * 0.08 * pMask;
-            col += uGlintCol * crest * uGlintInt * 0.55 * pMask;
+            float crest = smoothstep(0.35, 0.88, wGrad.x * 0.6 + wGrad.y * 0.6);
+            col += uSkyRefl * fresnel * 0.075 * pMask;
+            col += uGlintCol * crest * uGlintInt * 0.50 * pMask;
           }
 
-          // 5. Living architectural glass sheen & warm chandelier glow on transom/sidelights + side windows
-          float inFoyerGlass = smoothstep(0.442, 0.445, vUv.x) * smoothstep(0.558, 0.555, vUv.x)
-                             * smoothstep(0.365, 0.370, vUv.y) * smoothstep(0.680, 0.675, vUv.y);
+          // Living chandelier warm breathing & subtle optical glass sheen
+          float inFoyerGlass = smoothstep(${fbL.toFixed(3)}, ${(fbL + 0.01).toFixed(3)}, vUv.x)
+                             * smoothstep(${fbR.toFixed(3)}, ${(fbR - 0.01).toFixed(3)}, vUv.x)
+                             * smoothstep(${CFG.doorVB.toFixed(3)}, ${(CFG.doorVB + 0.01).toFixed(3)}, vUv.y)
+                             * smoothstep(${fbT.toFixed(3)}, ${(fbT - 0.01).toFixed(3)}, vUv.y);
           if (inFoyerGlass > 0.01) {
-            // Subtle warm chandelier candle-glow breathing
-            float chand = exp(-pow((vUv.x - 0.5) / 0.032, 2.0) - pow((vUv.y - 0.585) / 0.048, 2.0));
+            float chandY = ${(CFG.doorVT + 0.042).toFixed(3)};
+            float chand = exp(-pow((vUv.x - 0.5) / 0.045, 2.0) - pow((vUv.y - chandY) / 0.045, 2.0));
             col *= 1.0 + chand * (0.06 + 0.04 * sin(uTime * 2.1));
-            // Diagonal optical sky reflection shifting gently with cursor parallax
-            float diag = sin((vUv.x * 1.6 + vUv.y - uMouse.x * 0.08 - uMouse.y * 0.05) * 16.0);
-            float glassSpec = smoothstep(0.65, 0.98, diag) * 0.045;
-            col += uSkyRefl * glassSpec * inFoyerGlass;
+            float diag = sin((vUv.x * 1.6 + vUv.y - uMouse.x * 0.08 - uMouse.y * 0.05) * 15.0);
+            col += uSkyRefl * smoothstep(0.68, 0.98, diag) * 0.04 * inFoyerGlass;
           }
 
-          // Subtle travertine wet-honed sheen along central walkway + soft diagonal golden sunbeams
-          float walk = smoothstep(0.0, 0.35, 0.365 - vUv.y)
-                     * smoothstep(0.34, 0.40, vUv.x) * smoothstep(0.66, 0.60, vUv.x);
-          col += uGlintCol * walk * 0.018 * (0.5 + 0.5 * cos(vUv.y * 24.0 + uMouse.x * 2.0));
-
-          float sunCoord = vUv.x * 1.15 - vUv.y * 0.55;
-          float sunShaft = pow(0.5 + 0.5 * sin(sunCoord * 13.0 + uTime * 0.16) * cos(sunCoord * 7.0 - uTime * 0.10), 2.4);
-          float sunMask = smoothstep(0.15, 0.55, vUv.y) * smoothstep(0.96, 0.62, vUv.y);
-          col += uGlintCol * sunShaft * sunMask * (uGlintInt * 0.42);
-
-          float edgeFade = mix(1.0, uPassFade, smoothstep(0.06, 0.22, length((vUv - vec2(0.5, 0.46)) * vec2(1.2, 1.0))));
-          gl_FragColor = vec4(col, edgeFade);
+          gl_FragColor = vec4(col, uPassFade);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -332,110 +369,223 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   stage1Group.add(s1Mesh);
 
   /* ==================================================================
-     Photorealistic 3D Hinged Double Entrance Doors (Exact Plate UV Mapped!)
-     + 8.5cm Solid Bronze Rebate Depth + 3D Champagne-Brass Pull Bars
+     Infinite-Resolution Vector-Sharp (fwidth SDF) Bespoke Architectural
+     Oiled-Bronze 3D Double Doors + 3D Jambs/Threshold + Satin-Brass Hardware
      ================================================================== */
   const doorSlabDepth = 0.085;
-  const doorFaceUniforms = {
-    uTexA: { value: null }, uTexB: { value: null }, uMorph: { value: 0 },
-    uMouse: { value: new THREE.Vector2(0, 0) },
-    uOpen: { value: 0 },
-    uFoyerCol: { value: new THREE.Color(MODES.golden.foyerCol) },
+  const doorUniforms = {
+    uDoorBase:  { value: new THREE.Color(MODES.golden.doorBase) },
+    uDoorPanel: { value: new THREE.Color(MODES.golden.doorPanel) },
+    uBrassInlay:{ value: new THREE.Color(MODES.golden.brassMid) },
+    uFoyerCol:  { value: new THREE.Color(MODES.golden.foyerCol) },
+    uStoneCol:  { value: new THREE.Color(MODES.golden.stoneCol) },
+    uMouse:     { value: new THREE.Vector2(0, 0) },
+    uOpen:      { value: 0 },
   };
 
-  function makePhotorealDoorLeaf(side) {
+  // Solid 28cm-deep 3D Oiled-Bronze Jambs, Head Lintel & Honed-Travertine Sill (eliminates all paper-thin doorway seams!)
+  const jambMat = new THREE.ShaderMaterial({
+    uniforms: doorUniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDir;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vViewDir = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uDoorBase, uFoyerCol, uStoneCol;
+      uniform float uOpen;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDir;
+      varying vec2 vUv;
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(vViewDir);
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+        float inward = smoothstep(-0.2, 0.8, -N.z + abs(N.x) * 0.6 + abs(N.y) * 0.6);
+        vec3 col = uDoorBase * (0.78 + 0.18 * vUv.y);
+        col += uFoyerCol * inward * (0.06 + 0.22 * uOpen) + uStoneCol * fres * 0.08;
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+
+  const sillMat = new THREE.ShaderMaterial({
+    uniforms: doorUniforms,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uStoneCol, uFoyerCol;
+      uniform float uOpen;
+      varying vec2 vUv;
+      ${GLSL_COMMON}
+      void main() {
+        float g = stoneMicroGrain(vUv * vec2(1.4, 0.4));
+        vec3 col = uStoneCol * (0.86 + g * 0.08) + uFoyerCol * (0.08 + 0.16 * uOpen) * smoothstep(0.2, 0.9, vUv.y);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+
+  const frameDepth = 0.28;
+  const jambThick = 0.042;
+  const openW = doorR - doorL;
+  const doorMidY = (doorB + doorT) * 0.5;
+
+  [-1, 1].forEach((s) => {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(jambThick, leafH + jambThick * 1.4, frameDepth), jambMat);
+    jamb.position.set(s < 0 ? doorL - jambThick * 0.36 : doorR + jambThick * 0.36, doorMidY, -frameDepth * 0.44);
+    stage1Group.add(jamb);
+  });
+  const headLintel = new THREE.Mesh(new THREE.BoxGeometry(openW + jambThick * 1.8, jambThick, frameDepth), jambMat);
+  headLintel.position.set(doorM, doorT + jambThick * 0.36, -frameDepth * 0.44);
+  stage1Group.add(headLintel);
+
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(openW + jambThick * 1.8, 0.026, frameDepth + 0.06), sillMat);
+  sill.position.set(doorM, doorB - 0.008, -frameDepth * 0.42);
+  stage1Group.add(sill);
+
+  function makeBespokeBronzeDoor(side) {
     // side = -1 (left leaf hinged at doorL), +1 (right leaf hinged at doorR)
     const pivot = new THREE.Group();
-    pivot.position.set(side < 0 ? doorL : doorR, (doorB + doorT) * 0.5, 0.0);
+    pivot.position.set(side < 0 ? doorL : doorR, doorMidY, 0.0);
 
-    const u0 = side < 0 ? DOOR_U_L : DOOR_U_M;
-    const u1 = side < 0 ? DOOR_U_M : DOOR_U_R;
-
-    // Custom BoxGeometry with exact plate UVs on front (+Z) & mirrored on back (-Z), dark oiled bronze on 8.5cm edges
     const geo = new THREE.BoxGeometry(leafW, leafH, doorSlabDepth, 1, 1, 1);
     const uvAttr = geo.attributes.uv;
     const normAttr = geo.attributes.normal;
-    // Flag attribute: 1.0 on front/back textured faces, 0.0 on solid bronze slab edges
     const faceFlag = new Float32Array(uvAttr.count);
-
     for (let i = 0; i < uvAttr.count; i++) {
-      const nz = normAttr.getZ(i);
-      const uRaw = uvAttr.getX(i);
-      const vRaw = uvAttr.getY(i);
-      if (nz > 0.5) {
-        // Front face (+Z): exact sub-pixel UV match to Stage 1 plate!
-        uvAttr.setXY(i, THREE.MathUtils.lerp(u0, u1, uRaw), THREE.MathUtils.lerp(DOOR_V_B, DOOR_V_T, vRaw));
-        faceFlag[i] = 1.0;
-      } else if (nz < -0.5) {
-        // Inner foyer face (-Z): mirrored bronze paneling
-        uvAttr.setXY(i, THREE.MathUtils.lerp(u1, u0, uRaw), THREE.MathUtils.lerp(DOOR_V_B, DOOR_V_T, vRaw));
-        faceFlag[i] = 0.85;
-      } else {
-        faceFlag[i] = 0.0;
-      }
+      faceFlag[i] = Math.abs(normAttr.getZ(i)) > 0.5 ? 1.0 : 0.0;
     }
     geo.setAttribute('aFace', new THREE.BufferAttribute(faceFlag, 1));
 
+    const handleLocalU = side < 0 ? 0.84 : 0.16;
+    const innerEdgeSign = side < 0 ? 1.0 : -1.0; // +1 means vUv.x=1 is center seam; -1 means vUv.x=0 is center seam
+
     const doorMat = new THREE.ShaderMaterial({
-      uniforms: doorFaceUniforms,
+      uniforms: {
+        ...doorUniforms,
+        uHandleU: { value: handleLocalU },
+        uInnerSign: { value: innerEdgeSign },
+      },
+      extensions: { derivatives: true },
       vertexShader: /* glsl */ `
         attribute float aFace;
         varying vec2 vUv;
         varying float vFace;
         varying vec3 vWorldNormal;
+        varying vec3 vRight;
+        varying vec3 vUp;
         varying vec3 vViewDir;
         void main() {
           vUv = uv;
           vFace = aFace;
           vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          mat3 nm = mat3(modelMatrix);
+          vWorldNormal = normalize(nm * normal);
+          vRight = normalize(nm * vec3(1.0, 0.0, 0.0));
+          vUp = normalize(nm * vec3(0.0, 1.0, 0.0));
           vViewDir = normalize(cameraPosition - wp.xyz);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uTexA, uTexB;
-        uniform float uMorph, uOpen;
+        uniform vec3 uDoorBase, uDoorPanel, uBrassInlay, uFoyerCol, uStoneCol;
         uniform vec2 uMouse;
-        uniform vec3 uFoyerCol;
+        uniform float uOpen, uHandleU, uInnerSign;
         varying vec2 vUv;
         varying float vFace;
-        varying vec3 vWorldNormal;
-        varying vec3 vViewDir;
+        varying vec3 vWorldNormal, vRight, vUp, vViewDir;
+        ${GLSL_COMMON}
+
         void main() {
           vec3 N = normalize(vWorldNormal);
           vec3 V = normalize(vViewDir);
           vec3 col;
+
           if (vFace > 0.5) {
-            // Seamlessly clone-heal the 2D painted handle strip (u=0.4949 / u=0.5051) from clean adjacent bronze panel so only the real 3D brass bar & shadow appear!
-            vec2 dUv = vUv;
-            float isLeft = step(vUv.x, 0.5000);
-            float hU = mix(0.5051, 0.4949, isLeft);
-            float inHandleStrip = smoothstep(0.0042, 0.0018, abs(vUv.x - hU))
-                                * smoothstep(0.374, 0.384, vUv.y) * smoothstep(0.514, 0.504, vUv.y);
-            float cleanOffset = mix(0.0095, -0.0095, isLeft);
-            dUv.x += cleanOffset * inHandleStrip;
+            // 1. Vector-sharp fwidth() architectural stiles & rails (10.5% stile, 7% top/bottom rail)
+            vec2 fw = max(fwidth(vUv), vec2(0.0007));
+            float sL = smoothstep(0.105 - fw.x, 0.105 + fw.x, vUv.x);
+            float sR = smoothstep(0.895 + fw.x, 0.895 - fw.x, vUv.x);
+            float rB = smoothstep(0.070 - fw.y, 0.070 + fw.y, vUv.y);
+            float rT = smoothstep(0.930 + fw.y, 0.930 - fw.y, vUv.y);
+            float inStileX = sL * sR;
+            float inPanelField = inStileX * rB * rT;
 
-            vec3 cA = texture2D(uTexA, dUv).rgb;
-            vec3 cB = texture2D(uTexB, dUv).rgb;
-            col = mix(cA, cB, uMorph);
+            // 2. Four flush-milled dark bronze panels separated by 3 crisp recessed architectural shadow-kerf grooves
+            float py = clamp((vUv.y - 0.070) / 0.860, 0.0, 1.0);
+            float panelCell = fract(py * 4.0);
+            float atMidKerf = step(0.06, py) * step(py, 0.94);
+            float kerfDist = min(panelCell, 1.0 - panelCell);
+            float kerfShadow = (1.0 - smoothstep(0.006, 0.022 + fw.y * 2.0, kerfDist)) * inStileX * atMidKerf;
 
-            // Subtle 3D contact ambient-occlusion shadow directly beneath the 3D brass pull bar
-            float ao = exp(-pow((vUv.x - hU - 0.0008) / 0.0018, 2.0))
-                     * smoothstep(0.402, 0.412, vUv.y) * smoothstep(0.490, 0.480, vUv.y);
-            col *= 1.0 - ao * 0.34;
+            // Perimeter stile/rail shadow reveal groove (subtle 3mm architectural miter reveal around panel field)
+            float stileGroove = (exp(-pow((vUv.x - 0.105) / max(fw.x * 2.5, 0.004), 2.0))
+                              +  exp(-pow((vUv.x - 0.895) / max(fw.x * 2.5, 0.004), 2.0))) * rB * rT;
+            float railGroove  = (exp(-pow((vUv.y - 0.070) / max(fw.y * 2.5, 0.003), 2.0))
+                              +  exp(-pow((vUv.y - 0.930) / max(fw.y * 2.5, 0.003), 2.0))) * inStileX;
 
-            // Subtle dynamic brushed-bronze sheen as cursor moves or door swings open
-            vec3 L = normalize(vec3(uMouse.x * 0.6, 0.35 + uMouse.y * 0.4, 0.9));
+            // 3. Hand-rubbed vertical architectural smoked-bronze grain + organic mottled patina (zero flat CGI look!)
+            float fineBrush = sin(vUv.x * 740.0 + sin(vUv.y * 22.0) * 0.6) * 0.5 + 0.5;
+            float medGrain  = stoneMicroGrain(vUv * vec2(2.6, 0.22));
+            float patina    = stoneMicroGrain(vUv * vec2(0.045, 0.035));
+            float texMod    = 0.95 + fineBrush * 0.035 + medGrain * 0.055 + patina * 0.085;
+
+            col = mix(uDoorBase, uDoorPanel, inPanelField) * texMod;
+
+            // 4. Perturb 3D surface normal along bevels & vertical brush so real light catches every milled edge
+            float bevelSlopeY = (exp(-pow((panelCell - 0.018) / 0.012, 2.0)) - exp(-pow((panelCell - 0.982) / 0.012, 2.0))) * inStileX * atMidKerf;
+            float bevelSlopeX = (exp(-pow((vUv.x - 0.108) / 0.008, 2.0)) - exp(-pow((vUv.x - 0.892) / 0.008, 2.0))) * rB * rT;
+            vec3 pN = normalize(N + vUp * bevelSlopeY * 0.38 + vRight * (bevelSlopeX * 0.28 + (fineBrush - 0.5) * 0.06));
+
+            // Carve dark shadow into recessed kerfs & perimeter reveals
+            col *= 1.0 - kerfShadow * 0.58 - clamp(stileGroove + railGroove, 0.0, 1.0) * 0.36;
+
+            // Subtle warm bronze bevel glint on the lower lip of each recessed kerf catching overhead chandelier/soffit light
+            float lowerLip = exp(-pow((panelCell - 0.984) / max(fw.y * 2.4, 0.0045), 2.0)) * inStileX * atMidKerf;
+            col += mix(uBrassInlay, uFoyerCol, 0.5) * lowerLip * 0.085;
+
+            // 5. Natural architectural lighting across the pair of doors (warm center glow, shadowed outer jambs & soffit)
+            float seamU = uInnerSign > 0.0 ? vUv.x : (1.0 - vUv.x); // 0 at outer hinge jamb, 1 at center meeting stile
+            float centerWarmth = smoothstep(0.05, 0.95, seamU) * exp(-pow((vUv.y - 0.48) / 0.42, 2.0));
+            col += mix(uStoneCol, uFoyerCol, 0.45) * centerWarmth * 0.052;
+
+            // Jamb & lintel ambient occlusion + crisp center meeting seam shadow
+            float jambAO = smoothstep(0.0, 0.09, seamU) * smoothstep(0.0, 0.06, 1.0 - vUv.y);
+            float seamShadow = smoothstep(1.0, 0.986, seamU);
+            col *= (0.72 + 0.28 * jambAO) * (0.62 + 0.38 * seamShadow);
+
+            // Courtyard travertine bounce from below + upper soffit/chandelier warmth
+            col += uStoneCol * pow(1.0 - vUv.y, 2.4) * 0.060;
+            col += uFoyerCol * pow(vUv.y, 2.8) * 0.042;
+
+            // Contact AO shadow directly beneath the 3D satin-brass pull bar & lock rose
+            float pullAO = exp(-pow((vUv.x - uHandleU - 0.007) / 0.020, 2.0))
+                         * smoothstep(0.24, 0.28, vUv.y) * smoothstep(0.72, 0.68, vUv.y);
+            col *= 1.0 - pullAO * 0.44;
+
+            // Anisotropic brushed-bronze specular sheen + warm interior foyer wrap as doors swing open
+            vec3 L = normalize(vec3(uMouse.x * 0.55, 0.42 + uMouse.y * 0.35, 0.88));
             vec3 H = normalize(L + V);
-            float spec = pow(max(dot(N, H), 0.0), 22.0);
-            float innerWrap = uOpen * (0.16 + 0.24 * max(0.0, -N.z));
-            col += vec3(1.0, 0.84, 0.62) * spec * 0.08 + uFoyerCol * innerWrap * 0.20;
+            float spec = pow(max(dot(pN, H), 0.0), 32.0);
+            float innerWrap = uOpen * (0.16 + 0.28 * max(0.0, -pN.z));
+            col += vec3(1.0, 0.86, 0.66) * spec * 0.11 + uFoyerCol * innerWrap * 0.20;
           } else {
-            // Solid 8.5cm architectural oil-rubbed bronze door edge catching warm foyer rim light
+            // Solid 8.5cm architectural oiled-bronze slab edge catching warm foyer rim light
             float fres = pow(1.0 - max(dot(N, V), 0.0), 2.2);
-            col = vec3(0.085, 0.058, 0.040) + uFoyerCol * (0.14 + 0.32 * fres) * (0.35 + 0.65 * uOpen);
+            col = uDoorBase * 0.82 + uFoyerCol * (0.12 + 0.34 * fres) * (0.25 + 0.75 * uOpen);
           }
+
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -447,25 +597,44 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     slab.position.set(side < 0 ? leafW * 0.5 : -leafW * 0.5, 0, -doorSlabDepth * 0.5);
     pivot.add(slab);
 
-    // Sculptural 3D Solid Champagne-Brass Vertical Pull Bar (aligned to exact u=0.4949 / u=0.5051 handle position!)
-    const handleOffsetFromMeeting = 0.0051 * STAGE_W;
-    const hx = side < 0 ? leafW - handleOffsetFromMeeting : -(leafW - handleOffsetFromMeeting);
-    const pullH = leafH * 0.44;
-    const pullY = -leafH * 0.045;
+    // Overlapping 3D Bronze T-Astragal on left leaf's meeting stile (prevents any center light slit when closed!)
+    if (side < 0) {
+      const astragal = new THREE.Mesh(new THREE.BoxGeometry(0.018, leafH * 0.996, 0.018), jambMat);
+      astragal.position.set(leafW, 0, -0.008);
+      pivot.add(astragal);
+    }
 
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, pullH, 18), brassMat);
-    bar.position.set(hx, pullY, 0.042);
+    // 3 Machined 3D Satin-Bronze Architectural Barrel Hinges along outer jamb stile
+    [-leafH * 0.36, 0.0, leafH * 0.36].forEach((hy) => {
+      const knuckle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.095, 12), brassMat);
+      knuckle.position.set(side < 0 ? 0.004 : -0.004, hy, 0.006);
+      pivot.add(knuckle);
+    });
+
+    // Sculptural 3D Machined Satin-Brass Vertical Pull Bar + Standoffs + Discrete Lock Escutcheon Rose
+    const hx = side < 0 ? leafW * 0.84 : -leafW * 0.84;
+    const pullH = leafH * 0.44;
+    const pullY = -leafH * 0.02;
+
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, pullH, 20), brassMat);
+    bar.position.set(hx, pullY, 0.040);
     pivot.add(bar);
 
     [-pullH * 0.38, pullH * 0.38].forEach((sy) => {
-      const standoff = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.046, 12), brassMat);
+      const standoff = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.044, 14), brassMat);
       standoff.rotation.x = Math.PI / 2;
-      standoff.position.set(hx, pullY + sy, 0.021);
+      standoff.position.set(hx, pullY + sy, 0.019);
       pivot.add(standoff);
     });
 
-    // Edge mortise brass latch plate on the 8.5cm meeting stile (visible as doors swing open!)
-    const latch = new THREE.Mesh(new THREE.PlaneGeometry(0.032, 0.22), brassMat);
+    // Discrete round machined satin-brass cylinder escutcheon rose (matches architectural photography!)
+    const lockRose = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.008, 18), brassMat);
+    lockRose.rotation.x = Math.PI / 2;
+    lockRose.position.set(side < 0 ? leafW * 0.91 : -leafW * 0.91, -leafH * 0.145, 0.004);
+    pivot.add(lockRose);
+
+    // Edge mortise brass latch plate on the 8.5cm meeting stile
+    const latch = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 0.18), brassMat);
     latch.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
     latch.position.set(side < 0 ? leafW + 0.001 : -leafW - 0.001, pullY - 0.05, -doorSlabDepth * 0.5);
     pivot.add(latch);
@@ -474,21 +643,18 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     return pivot;
   }
 
-  const leftDoorPivot = makePhotorealDoorLeaf(-1);
-  const rightDoorPivot = makePhotorealDoorLeaf(1);
+  const leftDoorPivot = makeBespokeBronzeDoor(-1);
+  const rightDoorPivot = makeBespokeBronzeDoor(1);
 
-  // Invisible raycast target covering the double doors for hover-peek & click-to-enter
   const doorHitMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(leafW * 2.2, leafH * 1.05),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  doorHitMesh.position.set(doorM, (doorB + doorT) * 0.5, 0.08);
+  doorHitMesh.position.set(doorM, doorMidY, 0.08);
   stage1Group.add(doorHitMesh);
 
   /* ==================================================================
-     3D Lit Foyer Vestibule (z = 0 -> -6.0m)
-     Bridges Stage 1 threshold cleanly into Stage 2 with honed travertine floor,
-     warm plastered side walls, and optical golden foyer glow
+     3D Lit Foyer Vestibule (z = 0 -> -6.8m)
      ================================================================== */
   const vestibuleUniforms = {
     uStoneCol: { value: new THREE.Color(MODES.golden.stoneCol) },
@@ -497,7 +663,6 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     uOpen: { value: 0.0 },
   };
 
-  // 1) 3D Honed Travertine Threshold & Vestibule Floor
   const vestFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(leafW * 2.02, 6.8),
     new THREE.ShaderMaterial({
@@ -513,8 +678,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
           float tileX = smoothstep(0.012, 0.0, abs(fract(vUv.x * 3.0) - 0.5));
           float tileZ = smoothstep(0.012, 0.0, abs(fract(vUv.y * 7.0) - 0.5));
           vec3 col = uStoneCol * (0.82 + 0.18 * vUv.y) * (1.0 - 0.08 * max(tileX, tileZ));
-          float centerSheen = exp(-pow((vUv.x - 0.5) * 3.0, 2.0)) * 0.24;
-          col += uFoyerCol * centerSheen * vUv.y;
+          col += uFoyerCol * exp(-pow((vUv.x - 0.5) * 3.0, 2.0)) * 0.24 * vUv.y;
           gl_FragColor = vec4(col, depthFade * sideVignette);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -523,10 +687,9 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     })
   );
   vestFloor.rotation.x = -Math.PI / 2;
-  vestFloor.position.set(doorM, doorB - 0.002, -3.45);
+  vestFloor.position.set(doorM, doorB - 0.003, -3.45);
   stage1Group.add(vestFloor);
 
-  // 2) 3D Warm Venetian-Plaster Vestibule Side Walls (receive the inward-swinging bronze doors!)
   const vestWallMat = new THREE.ShaderMaterial({
     transparent: true,
     side: THREE.DoubleSide,
@@ -538,8 +701,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       void main() {
         float depthFade = smoothstep(0.0, 0.45, vUv.x);
         vec3 base = mix(uStoneCol * 0.75, uFoyerCol * 0.82, 0.55 + 0.35 * vUv.y);
-        // Subtle overhead cove light wash near top of vestibule wall
-        base += uFoyerCol * smoothstep(0.65, 1.0, vUv.y) * 0.25;
+        base += uFoyerCol * smoothstep(0.65, 1.0, vUv.y) * 0.24;
         gl_FragColor = vec4(base, depthFade * 0.92);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -553,7 +715,6 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     stage1Group.add(wMesh);
   });
 
-  // 3) Warm Chandelier-Lit Foyer Atmosphere Veil (soft amber glow when doors crack open from afar, clearing as you step in)
   const foyerVeil = new THREE.Mesh(
     new THREE.PlaneGeometry(leafW * 2.5, leafH * 1.15),
     new THREE.ShaderMaterial({
@@ -581,32 +742,28 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
 
   /* ==================================================================
      STAGE 2: Double-Height Great Salon (z = -16.5)
-     Preserves coherent sea-view windows across ALL panes while inside Salon,
-     parts 3D Fresnel-glass sliding doors, and cross-dissolves doorway into Stage 3
-     right as camera crosses the terrace threshold!
      ================================================================== */
   const stage2Group = new THREE.Group();
-  stage2Group.position.set(doorM, -0.24, Z2);
+  stage2Group.position.set(doorM, CFG.s2Y, Z2);
   scene.add(stage2Group);
 
-  const TERR_U_L = 0.4415, TERR_U_R = 0.5585;
-  const TERR_V_B = 0.3320, TERR_V_T = 0.6040;
-  const tL = uvToX(TERR_U_L), tR = uvToX(TERR_U_R);
-  const tB = uvToY(TERR_V_B), tT = uvToY(TERR_V_T);
+  const tL = uvToX(CFG.terrUL), tR = uvToX(CFG.terrUR);
+  const tB = uvToY(CFG.terrVB), tT = uvToY(CFG.terrVT);
   const tLeafW = (tR - tL) * 0.5;
   const tLeafH = tT - tB;
+  const [swL, swR, swB, swT] = CFG.salonWallBox;
 
   const s2Uniforms = {
     uTexA: { value: null }, uTexB: { value: null }, uMorph: { value: 0 },
     uTime: { value: 0 }, uPassFade: { value: 1.0 },
-    uPortalReveal: { value: 0.0 }, // 0 while admiring salon (coherent horizon!), -> 1 as stepping out onto Stage 3 pool terrace
+    uPortalReveal: { value: 0.0 },
     uGlintCol: { value: new THREE.Color(MODES.golden.glint) },
     uSkyRefl: { value: new THREE.Color(MODES.golden.skyRefl) },
     uMouse: { value: new THREE.Vector2(0, 0) },
   };
 
   const s2Mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(STAGE_W, STAGE_H, 88, 50),
+    new THREE.PlaneGeometry(CFG.W, CFG.H, 88, 56),
     new THREE.ShaderMaterial({
       uniforms: s2Uniforms,
       transparent: true,
@@ -615,17 +772,13 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         void main() {
           vUv = uv;
           vec3 p = position;
-          // Keep entire rear glazed terrace wall [0.315..0.685, 0.325..0.790] flat at z=0
-          float dx = max(max(0.315 - uv.x, uv.x - 0.685), 0.0);
-          float dy = max(max(0.325 - uv.y, uv.y - 0.790), 0.0);
-          float away = smoothstep(0.0, 0.08, length(vec2(dx * 1.4, dy)));
+          float dx = max(max(${swL.toFixed(3)} - uv.x, uv.x - ${swR.toFixed(3)}), 0.0);
+          float dy = max(max(${swB.toFixed(3)} - uv.y, uv.y - ${swT.toFixed(3)}), 0.0);
+          float away = smoothstep(0.0, 0.075, length(vec2(dx * 1.4, dy)));
 
-          // True 3D wrap-around Salon relief:
-          float floorRelief = pow(max(0.0, (0.332 - uv.y) / 0.332), 1.4) * 4.2;
-          float sideWalls   = pow(smoothstep(0.18, 0.50, abs(uv.x - 0.5)), 1.35) * 2.85;
-          float roofTruss   = pow(max(0.0, (uv.y - 0.78) / 0.22), 1.45) * 1.85;
-
-          p.z += (floorRelief + sideWalls + roofTruss) * away;
+          float floorRelief = pow(max(0.0, (${CFG.terrVB.toFixed(4)} - uv.y) / ${CFG.terrVB.toFixed(4)}), 1.38) * 3.8;
+          float sideWalls   = pow(smoothstep(0.22, 0.50, abs(uv.x - 0.5)), 1.35) * 2.4;
+          p.z += (floorRelief + sideWalls) * away;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }
       `,
@@ -638,44 +791,30 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         ${GLSL_COMMON}
 
         void main() {
-          vec2 uv = vUv;
-
-          vec3 colA = texture2D(uTexA, clamp(uv, 0.001, 0.999)).rgb;
-          vec3 colB = texture2D(uTexB, clamp(uv, 0.001, 0.999)).rgb;
+          vec3 colA = texture2D(uTexA, clamp(vUv, 0.001, 0.999)).rgb;
+          vec3 colB = texture2D(uTexB, clamp(vUv, 0.001, 0.999)).rgb;
           vec3 col = mix(colA, colB, uMorph);
 
-          // Subtle living sea specular shimmer visible through salon windows (masked by luminance so dark mullions stay 100% straight!)
+          // Luminance-masked sea shimmer so window mullions stay 100% straight
           float lum = dot(col, vec3(0.299, 0.587, 0.114));
-          float seaWin = smoothstep(0.385, 0.400, uv.x) * smoothstep(0.615, 0.600, uv.x)
-                       * smoothstep(0.435, 0.450, uv.y) * smoothstep(0.495, 0.480, uv.y)
+          float seaWin = smoothstep(0.36, 0.40, vUv.x) * smoothstep(0.64, 0.60, vUv.x)
+                       * smoothstep(0.43, 0.45, vUv.y) * smoothstep(0.52, 0.49, vUv.y)
                        * smoothstep(0.28, 0.48, lum);
           if (seaWin > 0.01) {
-            vec2 wg = waveGrad(vec2(uv.x * 65.0, uv.y * 230.0), uTime * 0.95);
-            float gl = smoothstep(0.42, 0.95, wg.x * 0.6 + wg.y * 0.6);
-            col += uGlintCol * gl * 0.055 * seaWin;
+            vec2 wg = waveGrad(vec2(vUv.x * 65.0, vUv.y * 230.0), uTime * 0.95);
+            col += uGlintCol * smoothstep(0.42, 0.95, wg.x * 0.6 + wg.y * 0.6) * 0.05 * seaWin;
           }
 
-          // Warm sunlit sheen across the honed limestone aisle & table lamps
-          float aisle = smoothstep(0.0, 0.33, 0.335 - vUv.y)
-                      * exp(-pow((vUv.x - 0.5) / 0.11, 2.0));
-          col += uGlintCol * aisle * 0.032;
+          float aisle = smoothstep(0.0, 0.35, ${CFG.terrVB.toFixed(3)} - vUv.y) * exp(-pow((vUv.x - 0.5) / 0.13, 2.0));
+          col += uGlintCol * aisle * 0.03;
 
-          // Subtle optical glass reflection on fixed side window bays
-          float sideGlass = (smoothstep(0.325, 0.330, vUv.x) * smoothstep(0.440, 0.435, vUv.x)
-                           + smoothstep(0.560, 0.565, vUv.x) * smoothstep(0.675, 0.670, vUv.x))
-                           * smoothstep(0.335, 0.345, vUv.y) * smoothstep(0.775, 0.765, vUv.y);
-          float gDiag = smoothstep(0.68, 0.98, sin((vUv.x * 1.8 + vUv.y - uMouse.x * 0.07) * 14.0));
-          col += uSkyRefl * sideGlass * gDiag * 0.04;
-
-          // Smooth optical portal reveal inside central open terrace doorway ONLY as camera steps out onto Stage 3
-          float inDoor = smoothstep(${(TERR_U_L - 0.004).toFixed(4)}, ${(TERR_U_L + 0.010).toFixed(4)}, vUv.x)
-                       * smoothstep(${(TERR_U_R + 0.004).toFixed(4)}, ${(TERR_U_R - 0.010).toFixed(4)}, vUv.x)
-                       * smoothstep(${(TERR_V_B - 0.004).toFixed(4)}, ${(TERR_V_B + 0.014).toFixed(4)}, vUv.y)
-                       * smoothstep(${(TERR_V_T + 0.004).toFixed(4)}, ${(TERR_V_T - 0.014).toFixed(4)}, vUv.y);
+          float inDoor = smoothstep(${(CFG.terrUL - 0.004).toFixed(4)}, ${(CFG.terrUL + 0.010).toFixed(4)}, vUv.x)
+                       * smoothstep(${(CFG.terrUR + 0.004).toFixed(4)}, ${(CFG.terrUR - 0.010).toFixed(4)}, vUv.x)
+                       * smoothstep(${(CFG.terrVB - 0.004).toFixed(4)}, ${(CFG.terrVB + 0.014).toFixed(4)}, vUv.y)
+                       * smoothstep(${(CFG.terrVT + 0.004).toFixed(4)}, ${(CFG.terrVT - 0.014).toFixed(4)}, vUv.y);
 
           float doorAlpha = 1.0 - inDoor * uPortalReveal;
-          float periphFade = mix(1.0, uPassFade, smoothstep(0.06, 0.22, length((vUv - vec2(0.5, 0.47)) * vec2(1.2, 1.0))));
-          gl_FragColor = vec4(col, doorAlpha * periphFade);
+          gl_FragColor = vec4(col, doorAlpha * uPassFade);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -684,7 +823,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   );
   stage2Group.add(s2Mesh);
 
-  // 3D Fresnel-Glass & Brushed-Bronze Pocket-Sliding Terrace Doors (glide cleanly behind Stage 2's real mullions!)
+  // True Pocket-Mullion 3D Fresnel-Glass Sliding Terrace Doors
   const sliderGlassUniforms = {
     uSkyRefl: { value: new THREE.Color(MODES.golden.skyRefl) },
     uMouse: { value: new THREE.Vector2(0, 0) },
@@ -711,9 +850,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       varying vec2 vUv;
       varying float vWorldX;
       void main() {
-        // Physically pocket inside the dark-bronze vertical mullions at tL and tR as doors slide open!
-        if (vWorldX < ${tL.toFixed(4)} || vWorldX > ${tR.toFixed(4)}) discard;
-        // Slim dark oil-rubbed bronze perimeter stiles + realistic diagonal Fresnel glass sheen
+        if (vWorldX < ${(doorM + tL).toFixed(4)} || vWorldX > ${(doorM + tR).toFixed(4)}) discard;
         float borderX = step(vUv.x, 0.018) + step(0.982, vUv.x);
         float borderY = step(vUv.y, 0.010) + step(0.990, vUv.y);
         float frame = clamp(borderX + borderY, 0.0, 1.0);
@@ -740,8 +877,8 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(tLeafW, tLeafH), sliderGlassMat);
     g.add(glass);
 
-    const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.82, 14), brassMat);
-    pull.position.set(side < 0 ? tLeafW * 0.5 - 0.075 : -tLeafW * 0.5 + 0.075, -0.14, 0.02);
+    const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, tLeafH * 0.22, 14), brassMat);
+    pull.position.set(side < 0 ? tLeafW * 0.5 - 0.065 : -tLeafW * 0.5 + 0.065, -0.08, 0.02);
     g.add(pull);
 
     stage2Group.add(g);
@@ -753,11 +890,9 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
 
   /* ==================================================================
      STAGE 3: Cliffside Infinity Pool & Mediterranean Horizon (z = -33.5)
-     Persistent full-page 3D backdrop with multi-plane relief, exact-coping
-     wave-normal Fresnel water, underwater caustics & infinity-weir shimmer
      ================================================================== */
   const stage3Group = new THREE.Group();
-  stage3Group.position.set(doorM, -1.05, Z3);
+  stage3Group.position.set(doorM, CFG.s3Y, CFG.z3);
   scene.add(stage3Group);
 
   const s3Uniforms = {
@@ -771,7 +906,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   };
 
   const s3Mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(STAGE_W * 1.08, STAGE_H * 1.08, 88, 50),
+    new THREE.PlaneGeometry(CFG.W * 1.08, CFG.H * 1.08, 88, 56),
     new THREE.ShaderMaterial({
       uniforms: s3Uniforms,
       vertexShader: /* glsl */ `
@@ -780,11 +915,8 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         void main() {
           vUv = uv;
           vec3 p = position;
-          // Multi-plane 3D terrace relief:
-          // Foreground travertine deck, loungers & infinity pool stretch +4.4m toward camera; sea & sky stay deep at z=0
-          float deckRamp = pow(max(0.0, (0.435 - uv.y) / 0.435), 1.42) * 4.4;
-          // Left & right stone loggia columns & olive planters frame forward +2.5m
-          float loggia = pow(smoothstep(0.34, 0.50, abs(uv.x - 0.5)), 1.35) * 2.5 * smoothstep(0.94, 0.72, uv.y);
+          float deckRamp = pow(max(0.0, (${CFG.poolTop3.toFixed(3)} - uv.y) / ${CFG.poolTop3.toFixed(3)}), 1.40) * 3.8;
+          float loggia = pow(smoothstep(0.36, 0.50, abs(uv.x - 0.5)), 1.35) * 2.0 * smoothstep(0.82, 0.62, uv.y);
           p.z += deckRamp + loggia;
           vec4 wp = modelMatrix * vec4(p, 1.0);
           vWorldPos = wp.xyz;
@@ -799,86 +931,62 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         varying vec3 vWorldPos;
         ${GLSL_COMMON}
 
-        // Feathered cleanly inside stone pool coping so straight travertine deck edges never ripple!
         float poolMask(vec2 uv) {
-          float inY = smoothstep(0.434, 0.408, uv.y);
-          float t = clamp(uv.y / 0.435, 0.0, 1.0);
-          float leftEdge  = mix(0.168, 0.398, t);
-          float rightEdge = mix(0.832, 0.602, t);
+          float inY = smoothstep(${CFG.poolTop3.toFixed(3)}, ${(CFG.poolTop3 - 0.026).toFixed(3)}, uv.y);
+          float t = clamp(uv.y / ${CFG.poolTop3.toFixed(3)}, 0.0, 1.0);
+          float leftEdge  = mix(${CFG.poolL3[0].toFixed(3)}, ${CFG.poolL3[1].toFixed(3)}, t);
+          float rightEdge = mix(${CFG.poolR3[0].toFixed(3)}, ${CFG.poolR3[1].toFixed(3)}, t);
           return inY * smoothstep(leftEdge, leftEdge + 0.034, uv.x) * smoothstep(rightEdge, rightEdge - 0.034, uv.x);
         }
 
-        // Open Mediterranean sea mask (excludes glass balustrades on left/right deck so railing posts stay razor-straight!)
         float seaMask(vec2 uv) {
-          float centerBay = smoothstep(0.388, 0.404, uv.x) * smoothstep(0.612, 0.596, uv.x)
-                          * smoothstep(0.435, 0.448, uv.y) * smoothstep(0.526, 0.512, uv.y);
-          float upperSea  = smoothstep(0.24, 0.28, uv.x) * smoothstep(0.76, 0.72, uv.x)
-                          * smoothstep(0.504, 0.512, uv.y) * smoothstep(0.528, 0.516, uv.y);
-          return clamp(centerBay + upperSea, 0.0, 1.0);
-        }
-
-        // Potted Mediterranean olive tree canopies on left & right loggias
-        float terraceOliveMask(vec2 uv) {
-          float oL = smoothstep(0.00, 0.03, uv.x) * smoothstep(0.13, 0.09, uv.x)
-                   * smoothstep(0.46, 0.52, uv.y) * smoothstep(0.72, 0.65, uv.y);
-          float oR = smoothstep(0.87, 0.91, uv.x) * smoothstep(1.00, 0.97, uv.x)
-                   * smoothstep(0.46, 0.52, uv.y) * smoothstep(0.72, 0.65, uv.y);
-          return clamp(oL + oR, 0.0, 1.0);
+          return smoothstep(0.388, 0.405, uv.x) * smoothstep(0.612, 0.595, uv.x)
+               * smoothstep(${CFG.poolTop3.toFixed(3)}, ${(CFG.poolTop3 + 0.014).toFixed(3)}, uv.y)
+               * smoothstep(${CFG.seaTop3.toFixed(3)}, ${(CFG.seaTop3 - 0.014).toFixed(3)}, uv.y);
         }
 
         void main() {
           vec2 uv = vUv;
 
-          // 1. Gentle coastal breeze in the terrace olive trees & high-altitude clouds
-          float olive = terraceOliveMask(uv) * uBreeze;
-          if (olive > 0.001) {
-            uv.x += sin(uTime * 1.45 + uv.y * 24.0 + uv.x * 15.0) * 0.0015 * olive;
-            uv.y += cos(uTime * 1.85 + uv.x * 20.0) * 0.0008 * olive;
-          }
           float clouds = smoothstep(0.56, 0.72, uv.y) * smoothstep(0.14, 0.22, uv.x) * smoothstep(0.86, 0.78, uv.x);
-          uv.x += clouds * sin(uTime * 0.038) * 0.0032 * uBreeze;
+          uv.x += clouds * sin(uTime * 0.038) * 0.0028 * uBreeze;
 
-          // 2. Dual-octave wave-normal perturbation for infinity pool & Mediterranean sea
           float pMask = poolMask(vUv);
           float sMask = seaMask(vUv);
           vec2 pGrad = vec2(0.0);
           vec2 sGrad = vec2(0.0);
 
           if (pMask > 0.001) {
-            float pScaleY = mix(42.0, 165.0, clamp(vUv.y / 0.435, 0.0, 1.0));
-            pGrad = waveGrad(vec2(vUv.x * 34.0, vUv.y * pScaleY), uTime * 1.08);
-            uv += pGrad * vec2(0.0028, 0.0018) * pMask;
+            float pScaleY = mix(42.0, 160.0, clamp(vUv.y / ${CFG.poolTop3.toFixed(3)}, 0.0, 1.0));
+            pGrad = waveGrad(vec2(vUv.x * 34.0, vUv.y * pScaleY), uTime * 1.06);
+            uv += pGrad * vec2(0.0024, 0.0016) * pMask;
           }
           if (sMask > 0.001) {
-            sGrad = waveGrad(vec2(vUv.x * 64.0, vUv.y * 290.0), uTime * 0.95);
-            uv += sGrad * vec2(0.0011, 0.0006) * sMask;
+            sGrad = waveGrad(vec2(vUv.x * 64.0, vUv.y * 280.0), uTime * 0.92);
+            uv += sGrad * vec2(0.0010, 0.0005) * sMask;
           }
 
           vec3 colA = texture2D(uTexA, clamp(uv, 0.001, 0.999)).rgb;
           vec3 colB = texture2D(uTexB, clamp(uv, 0.001, 0.999)).rgb;
           vec3 col = mix(colA, colB, uMorph);
 
-          // 3. Schlick-Fresnel sky reflections, subtle underwater turquoise caustics & infinity-edge weir shimmer
           if (pMask > 0.001) {
-            vec3 N = normalize(vec3(pGrad * 0.26, 1.0));
+            vec3 N = normalize(vec3(pGrad * 0.25, 1.0));
             vec3 V = normalize(cameraPosition - vWorldPos);
             float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
-            // Organic underwater caustic lattice in foreground shallow water
-            float c1 = sin(vUv.x * 58.0 + pGrad.x * 2.4 + uTime * 1.1) * cos(vUv.y * 74.0 + pGrad.y * 2.4 - uTime * 0.9);
+            float c1 = sin(vUv.x * 56.0 + pGrad.x * 2.4 + uTime * 1.1) * cos(vUv.y * 72.0 + pGrad.y * 2.4 - uTime * 0.9);
             float caustic = pow(max(0.0, c1), 3.0) * smoothstep(0.36, 0.04, vUv.y);
-            col += uCaustic * caustic * 0.055 * pMask;
-            col += uSkyRefl * fres * 0.075 * pMask;
+            col += uCaustic * caustic * 0.05 * pMask;
+            col += uSkyRefl * fres * 0.07 * pMask;
 
-            // Shimmering sheet-flow line right along the infinity weir edge (uv.y ~ 0.432)
-            float weir = exp(-pow((vUv.y - 0.431) / 0.0055, 2.0)) * smoothstep(0.388, 0.405, vUv.x) * smoothstep(0.612, 0.595, vUv.x);
-            float weirSpark = 0.65 + 0.35 * sin(vUv.x * 95.0 - uTime * 2.6);
-            col += uGlintCol * weir * weirSpark * (uGlintInt * 1.35);
+            float weir = exp(-pow((vUv.y - ${(CFG.poolTop3 - 0.004).toFixed(3)}) / 0.005, 2.0))
+                       * smoothstep(0.39, 0.41, vUv.x) * smoothstep(0.61, 0.59, vUv.x);
+            col += uGlintCol * weir * (0.65 + 0.35 * sin(vUv.x * 90.0 - uTime * 2.5)) * (uGlintInt * 1.25);
           }
 
           if (sMask > 0.001) {
-            float sunPath = exp(-pow((vUv.x - 0.53) / 0.14, 2.0));
             float seaGlint = smoothstep(0.38, 0.92, sGrad.x * 0.65 + sGrad.y * 0.55);
-            col += uGlintCol * seaGlint * sunPath * uGlintInt * 1.15 * sMask;
+            col += uGlintCol * seaGlint * uGlintInt * 1.1 * sMask;
           }
 
           gl_FragColor = vec4(col, 1.0);
@@ -893,17 +1001,16 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   /* ==================================================================
      Floating Sunlit Dust Motes
      ================================================================== */
-
-  const MOTE_COUNT = isMobile() ? 55 : 120;
+  const MOTE_COUNT = CFG.portrait ? 48 : 110;
   const motePos = new Float32Array(MOTE_COUNT * 3);
   const motePhase = new Float32Array(MOTE_COUNT);
   const moteSize = new Float32Array(MOTE_COUNT);
   for (let i = 0; i < MOTE_COUNT; i++) {
-    motePos[i * 3]     = (Math.random() - 0.5) * 18;
+    motePos[i * 3]     = (Math.random() - 0.5) * (CFG.portrait ? 10 : 18);
     motePos[i * 3 + 1] = -3.2 + Math.random() * 6.8;
-    motePos[i * 3 + 2] = 14 - Math.random() * 44;
+    motePos[i * 3 + 2] = 18 - Math.random() * 48;
     motePhase[i] = Math.random() * Math.PI * 2;
-    moteSize[i] = 0.65 + Math.random() * 1.45;
+    moteSize[i] = 0.65 + Math.random() * 1.4;
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
@@ -926,12 +1033,12 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         varying float vAlpha;
         void main() {
           vec3 p = position;
-          p.x += sin(uTime * 0.20 + aPhase) * 0.42;
-          p.y += cos(uTime * 0.26 + aPhase * 1.4) * 0.32;
+          p.x += sin(uTime * 0.20 + aPhase) * 0.40;
+          p.y += cos(uTime * 0.26 + aPhase * 1.4) * 0.30;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          float distFade = smoothstep(0.8, 3.2, -mv.z) * (1.0 - smoothstep(14.0, 24.0, -mv.z));
+          float distFade = smoothstep(0.8, 3.2, -mv.z) * (1.0 - smoothstep(14.0, 26.0, -mv.z));
           vAlpha = distFade * (0.20 + 0.80 * (0.5 + 0.5 * sin(uTime * 1.15 + aPhase * 2.3)));
-          gl_PointSize = aSize * uPR * (6.2 / max(-mv.z, 1.4));
+          gl_PointSize = aSize * uPR * (6.0 / max(-mv.z, 1.4));
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -940,7 +1047,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         void main() {
           float d = length(gl_PointCoord - 0.5);
           float a = smoothstep(0.5, 0.0, d);
-          gl_FragColor = vec4(uColor, a * a * vAlpha * 0.36);
+          gl_FragColor = vec4(uColor, a * a * vAlpha * 0.34);
         }
       `,
     })
@@ -948,7 +1055,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   scene.add(motes);
 
   /* ==================================================================
-     Pointer Interaction (Mouse Parallax + 3D Door Raycast Hover/Click)
+     Pointer Interaction & Seamless Mood Relighting
      ================================================================== */
   const rig = { intro: reduceMotion ? 1 : 0, scroll: 0, post: 0 };
   let smoothScroll = 0;
@@ -984,9 +1091,6 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     }
   });
 
-  /* ==================================================================
-     Seamless Time-of-Day Relighting Across All 3 Stages & Materials
-     ================================================================== */
   let currentKey = 'golden';
   let targetKey = 'golden';
   let morph = 1;
@@ -999,10 +1103,11 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   const fromCaustic = new THREE.Color(MODES.golden.caustic), toCaustic = new THREE.Color(MODES.golden.caustic);
   const fromFoyer = new THREE.Color(MODES.golden.foyerCol), toFoyer = new THREE.Color(MODES.golden.foyerCol);
   const fromStone = new THREE.Color(MODES.golden.stoneCol), toStone = new THREE.Color(MODES.golden.stoneCol);
+  const fromDoorBase = new THREE.Color(MODES.golden.doorBase), toDoorBase = new THREE.Color(MODES.golden.doorBase);
+  const fromDoorPanel = new THREE.Color(MODES.golden.doorPanel), toDoorPanel = new THREE.Color(MODES.golden.doorPanel);
   const fromBrassHi = new THREE.Color(MODES.golden.brassHi), toBrassHi = new THREE.Color(MODES.golden.brassHi);
   const fromBrassMid = new THREE.Color(MODES.golden.brassMid), toBrassMid = new THREE.Color(MODES.golden.brassMid);
   const fromBrassLo = new THREE.Color(MODES.golden.brassLo), toBrassLo = new THREE.Color(MODES.golden.brassLo);
-
   let fromGlintInt = MODES.golden.glintInt, toGlintInt = MODES.golden.glintInt;
 
   const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -1022,7 +1127,6 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     const M = MODES[name];
 
     s1Uniforms.uTexA.value = cur.s1; s1Uniforms.uTexB.value = nxt.s1; s1Uniforms.uMorph.value = 0;
-    doorFaceUniforms.uTexA.value = cur.s1; doorFaceUniforms.uTexB.value = nxt.s1; doorFaceUniforms.uMorph.value = 0;
     s2Uniforms.uTexA.value = cur.s2; s2Uniforms.uTexB.value = nxt.s2; s2Uniforms.uMorph.value = 0;
     s3Uniforms.uTexA.value = cur.s3; s3Uniforms.uTexB.value = nxt.s3; s3Uniforms.uMorph.value = 0;
 
@@ -1037,24 +1141,23 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     fromCaustic.copy(s3Uniforms.uCaustic.value); toCaustic.set(M.caustic);
     fromFoyer.copy(vestibuleUniforms.uFoyerCol.value); toFoyer.set(M.foyerCol);
     fromStone.copy(vestibuleUniforms.uStoneCol.value); toStone.set(M.stoneCol);
+    fromDoorBase.copy(doorUniforms.uDoorBase.value); toDoorBase.set(M.doorBase);
+    fromDoorPanel.copy(doorUniforms.uDoorPanel.value); toDoorPanel.set(M.doorPanel);
     fromBrassHi.copy(brassUniforms.uHi.value); toBrassHi.set(M.brassHi);
     fromBrassMid.copy(brassUniforms.uMid.value); toBrassMid.set(M.brassMid);
     fromBrassLo.copy(brassUniforms.uLo.value); toBrassLo.set(M.brassLo);
-
     fromGlintInt = s1Uniforms.uGlintInt.value; toGlintInt = M.glintInt;
   }
 
   /* ==================================================================
-     Resize & Visibility
+     Resize & Render Loop
      ================================================================== */
-  let aspect = 1;
   function resize() {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
     moteUniforms.uPR.value = renderer.getPixelRatio();
-    aspect = w / h;
-    camera.aspect = aspect;
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
   resize();
@@ -1064,55 +1167,58 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0 }).observe(canvas);
   document.addEventListener('visibilitychange', () => (visible = !document.hidden));
 
-  /* ==================================================================
-     Boot Textures & Render Loop
-     ================================================================== */
-  loadMode('golden').then((g) => {
-    s1Uniforms.uTexA.value = g.s1; s1Uniforms.uTexB.value = g.s1;
-    doorFaceUniforms.uTexA.value = g.s1; doorFaceUniforms.uTexB.value = g.s1;
-    s2Uniforms.uTexA.value = g.s2; s2Uniforms.uTexB.value = g.s2;
-    s3Uniforms.uTexA.value = g.s3; s3Uniforms.uTexB.value = g.s3;
-    loadMode('dusk');
-    loadMode('night');
+  // Progressive Stage-1-first boot: reveal Courtyard immediately (~3x faster first paint) while Salon & Terrace stream behind closed doors
+  (async () => {
+    const set = CFG.portrait ? MODES.golden.mob : MODES.golden.desk;
+    const s1 = await loadOne(set.s1);
+    s1Uniforms.uTexA.value = s1;
+    s1Uniforms.uTexB.value = s1;
     if (!readyFired) {
       readyFired = true;
       onReady && onReady();
     }
-  });
+    const [s2, s3] = await Promise.all([loadOne(set.s2), loadOne(set.s3)]);
+    texCache.golden = { s1, s2, s3, loaded: true };
+    if (targetKey === 'golden') {
+      s2Uniforms.uTexA.value = s2; s2Uniforms.uTexB.value = s2;
+      s3Uniforms.uTexA.value = s3; s3Uniforms.uTexB.value = s3;
+    }
+    loadMode('dusk');
+    loadMode('night');
+  })();
 
-  function sampleCameraZ(p, mob) {
-    const zStart = mob ? 14.0 : 16.4;
+  function sampleCameraZ(p) {
     if (p < 0.38) {
       const k = smooth01(p, 0.0, 0.38);
-      return THREE.MathUtils.lerp(zStart, -0.5, k);
+      return THREE.MathUtils.lerp(CFG.zStart, -0.5, k);
     } else if (p < 0.66) {
       const k = (p - 0.38) / 0.28;
-      return THREE.MathUtils.lerp(-0.5, -11.6, k);
+      return THREE.MathUtils.lerp(-0.5, CFG.portrait ? -6.5 : -11.6, k);
     } else if (p < 0.83) {
       const k = smooth01(p, 0.66, 0.83);
-      return THREE.MathUtils.lerp(-11.6, -16.8, k);
+      return THREE.MathUtils.lerp(CFG.portrait ? -6.5 : -11.6, -16.8, k);
     } else {
       const k = smooth01(p, 0.83, 1.0);
-      return THREE.MathUtils.lerp(-16.8, -19.8, k);
+      return THREE.MathUtils.lerp(-16.8, CFG.zEnd, k);
     }
   }
 
-  const clock = new THREE.Clock();
+  let prevNow = performance.now();
+  let elapsed = 0;
 
   function tick() {
     requestAnimationFrame(tick);
+    const now = performance.now();
+    const dt = Math.min((now - prevNow) * 0.001, 0.05);
+    prevNow = now;
     if (!visible || !s1Uniforms.uTexA.value) return;
+    elapsed += dt;
+    const t = elapsed;
 
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const t = clock.elapsedTime;
-    const mob = isMobile();
-
-    // Time-of-day morph interpolation across all custom shaders
     if (morph < 1) {
-      morph = Math.min((performance.now() - morphStart) / MORPH_MS, 1);
+      morph = Math.min((now - morphStart) / MORPH_MS, 1);
       const k = easeInOut(morph);
       s1Uniforms.uMorph.value = k;
-      doorFaceUniforms.uMorph.value = k;
       s2Uniforms.uMorph.value = k;
       s3Uniforms.uMorph.value = k;
 
@@ -1127,13 +1233,17 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       sliderGlassUniforms.uSkyRefl.value.copy(s1Uniforms.uSkyRefl.value);
 
       s3Uniforms.uCaustic.value.copy(fromCaustic).lerp(toCaustic, k);
-
       vestibuleUniforms.uFoyerCol.value.copy(fromFoyer).lerp(toFoyer, k);
-      doorFaceUniforms.uFoyerCol.value.copy(vestibuleUniforms.uFoyerCol.value);
+      doorUniforms.uFoyerCol.value.copy(vestibuleUniforms.uFoyerCol.value);
       vestibuleUniforms.uStoneCol.value.copy(fromStone).lerp(toStone, k);
+      doorUniforms.uStoneCol.value.copy(vestibuleUniforms.uStoneCol.value);
+
+      doorUniforms.uDoorBase.value.copy(fromDoorBase).lerp(toDoorBase, k);
+      doorUniforms.uDoorPanel.value.copy(fromDoorPanel).lerp(toDoorPanel, k);
 
       brassUniforms.uHi.value.copy(fromBrassHi).lerp(toBrassHi, k);
       brassUniforms.uMid.value.copy(fromBrassMid).lerp(toBrassMid, k);
+      doorUniforms.uBrassInlay.value.copy(brassUniforms.uMid.value);
       brassUniforms.uLo.value.copy(fromBrassLo).lerp(toBrassLo, k);
 
       const gi = fromGlintInt + (toGlintInt - fromGlintInt) * k;
@@ -1141,7 +1251,6 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       s3Uniforms.uGlintInt.value = gi;
     }
 
-    // Damped scroll & fast-lock onto Sea Terrace if jumping directly via navbar
     const inPost = (rig.post || 0) > 0.015;
     if (inPost && smoothScroll < 0.90) smoothScroll = 0.90;
     const scrollDamp = inPost ? 0.000002 : 0.00045;
@@ -1155,66 +1264,57 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     mouseLerp.y += (mouse.y + idleY - mouseLerp.y) * (1 - Math.pow(0.0016, dt));
 
     s1Uniforms.uMouse.value.copy(mouseLerp);
-    doorFaceUniforms.uMouse.value.copy(mouseLerp);
+    doorUniforms.uMouse.value.copy(mouseLerp);
     s2Uniforms.uMouse.value.copy(mouseLerp);
     sliderGlassUniforms.uMouse.value.copy(mouseLerp);
 
-    // 1. Animate Photorealistic 3D Entrance Double Doors (hover crack-open + scroll swing inward)
+    // 1. Animate Infinite-Resolution 3D Bronze Double Doors
     doorHoverAmt += ((doorHovered ? 1 : 0) - doorHoverAmt) * (1 - Math.pow(0.0008, dt));
     const scrollDoorOpen = smooth01(p, 0.05, 0.29);
     const doorOpen = Math.max(scrollDoorOpen, doorHoverAmt * 0.20);
-    const maxAngle = Math.PI * 0.48; // 86 degrees inward swing
+    const maxAngle = Math.PI * 0.48;
     leftDoorPivot.rotation.y = doorOpen * maxAngle;
     rightDoorPivot.rotation.y = -doorOpen * maxAngle;
-    doorFaceUniforms.uOpen.value = doorOpen;
+    doorUniforms.uOpen.value = doorOpen;
     vestibuleUniforms.uOpen.value = doorOpen;
-    // Warm foyer veil glows softly when cracked open from afar, then clears cleanly as camera approaches threshold
     vestibuleUniforms.uClear.value = smooth01(p, 0.11, 0.27);
 
-    // 2. Animate Stage 2 3D Fresnel-Glass Pocket Doors & Seamless Optical Portal into Stage 3
+    // 2. Animate Stage 2 3D Pocket-Mullion Glass Doors & Stage 3 Portal Reveal
     const terraceOpen = smooth01(p, 0.42, 0.65);
     leftSlider.position.x = THREE.MathUtils.lerp(leftSlider.userData.closedX, leftSlider.userData.openX, terraceOpen);
     rightSlider.position.x = THREE.MathUtils.lerp(rightSlider.userData.closedX, rightSlider.userData.openX, terraceOpen);
     sliderGlassUniforms.uSlideFade.value = 1 - smooth01(p, 0.56, 0.66);
-    // Keep Stage 2's coherent sea horizon while inside salon; cross-dissolve open doorway into Stage 3 right as crossing threshold!
     s2Uniforms.uPortalReveal.value = smooth01(p, 0.58, 0.74);
 
-    // 3. Camera Trajectory + Subtle Optical Focal-Length Breathing
+    // 3. Camera Trajectory
     const introK = easeInOut(rig.intro);
-    const baseZ = sampleCameraZ(p, mob) - smoothPost * 1.25 + (1 - introK) * 3.8;
+    const baseZ = sampleCameraZ(p) - smoothPost * (CFG.portrait ? 0.55 : 1.25) + (1 - introK) * 3.8;
 
-    const baseFov = mob ? 54 : 48;
-    const salonWide = Math.sin(smooth01(p, 0.26, 0.78) * Math.PI) * 2.5;
-    const targetFov = baseFov + salonWide - smooth01(p, 0.80, 1.0) * 1.2;
-    if (Math.abs(camera.fov - targetFov) > 0.02) {
-      camera.fov = targetFov;
-      camera.updateProjectionMatrix();
-    }
-
-    const postDriftX = Math.sin(smoothPost * Math.PI * 1.5) * 0.22;
-    const baseY = THREE.MathUtils.lerp(-0.44, -0.86, smooth01(p, 0.0, 0.26))
-                + THREE.MathUtils.lerp(0.0, -0.20, smooth01(p, 0.66, 0.90))
+    const postDriftX = Math.sin(smoothPost * Math.PI * 1.5) * (CFG.portrait ? 0.12 : 0.20);
+    const yStart = CFG.portrait ? -0.15 : -0.44;
+    const yDoor  = CFG.portrait ? 0.18 : -0.86;
+    const yTerr  = CFG.portrait ? -0.45 : -1.06;
+    const baseY = THREE.MathUtils.lerp(yStart, yDoor, smooth01(p, 0.0, 0.28))
+                + THREE.MathUtils.lerp(0.0, yTerr - yDoor, smooth01(p, 0.66, 0.90))
                 + smoothPost * 0.08;
 
-    // Gentle camera sway damping while threading doorways
     const nearDoor1 = 1 - 0.78 * Math.exp(-Math.pow((baseZ - 0.6) / 2.2, 2));
     const nearDoor2 = 1 - 0.72 * Math.exp(-Math.pow((baseZ - (Z2 + 0.6)) / 2.4, 2));
-    const swayScale = nearDoor1 * nearDoor2 * (mob ? 0.35 : 1.0);
+    const swayScale = nearDoor1 * nearDoor2 * (CFG.portrait ? 0.35 : 1.0);
 
     camera.position.set(
-      doorM + postDriftX + mouseLerp.x * 0.68 * swayScale,
-      baseY + mouseLerp.y * 0.34 * swayScale + (1 - introK) * 0.5,
+      doorM + postDriftX + mouseLerp.x * 0.65 * swayScale,
+      baseY + mouseLerp.y * 0.32 * swayScale + (1 - introK) * 0.45,
       baseZ
     );
 
-    const lookAheadZ = baseZ - 11.0;
     camera.lookAt(
-      doorM + postDriftX * 0.5 + mouseLerp.x * 0.90 * swayScale,
-      baseY - 0.07 + mouseLerp.y * 0.48 * swayScale,
-      lookAheadZ
+      doorM + postDriftX * 0.5 + mouseLerp.x * 0.85 * swayScale,
+      baseY - 0.06 + mouseLerp.y * 0.45 * swayScale,
+      baseZ - 11.0
     );
 
-    // 4. Smart portal occlusion & peripheral culling (eliminates hidden-stage overdraw for locked 60-120fps)
+    // 4. Smart Portal Occlusion Culling
     s1Uniforms.uPassFade.value = smooth01(baseZ, 0.35, 2.2);
     stage1Group.visible = baseZ > -0.35;
 

@@ -207,7 +207,7 @@ main { position: relative; z-index: 2; pointer-events: none; }
    ========================================================= */
 .hero-journey { position: relative; height: 340vh; pointer-events: none; z-index: 0; }
 .hero {
-  position: fixed; inset: 0; width: 100%; height: 100%; min-height: 100lvh; z-index: 1;
+  position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 1;
   overflow: hidden; color: var(--sand); background: var(--ink);
 }
 .hero__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -755,19 +755,20 @@ main { position: relative; z-index: 2; pointer-events: none; }
   .tod__btn { width: 31px; height: 29px; }
   .tod__pill { width: 31px; height: 29px; }
   .hero-journey { height: 300vh; }
-  .hero { min-height: 100lvh; }
+  .hero { height: 100dvh; }
   .hero__shade {
     background:
-      linear-gradient(0deg, rgba(10, 12, 14, 0.80) 0%, rgba(10, 12, 14, 0.34) 36%, rgba(10, 12, 14, 0) 58%),
-      linear-gradient(180deg, rgba(10, 12, 14, 0.44) 0%, rgba(10, 12, 14, 0) 20%);
+      linear-gradient(0deg, rgba(8, 10, 12, 0.78) 0%, rgba(8, 10, 12, 0.30) 32%, rgba(8, 10, 12, 0) 52%),
+      linear-gradient(180deg, rgba(8, 10, 12, 0.42) 0%, rgba(8, 10, 12, 0) 18%);
   }
-  .hero__content { left: 20px; right: 20px; bottom: 68px; max-width: none; }
-  .hero__eyebrow { font-size: 9.5px; letter-spacing: 0.2em; gap: 10px; margin-bottom: 12px; }
-  .hero__eyebrow .eyebrow__line { width: 22px; }
-  .hero__title { font-size: clamp(42px, 11.5vw, 56px); }
-  .hero__ctas { gap: 20px; margin-top: 22px; }
-  .scroll-cue { bottom: 14px; gap: 6px; }
-  .scroll-cue i { height: 28px; }
+  .hero__content { left: 20px; right: 82px; bottom: 52px; max-width: none; }
+  .hero__eyebrow { font-size: 9.5px; letter-spacing: 0.2em; gap: 10px; margin-bottom: 10px; }
+  .hero__eyebrow .eyebrow__line { width: 20px; }
+  .hero__title { font-size: clamp(38px, 10.6vw, 52px); line-height: 0.96; }
+  .hero__ctas { flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 18px; }
+  .hero__ctas .btn { height: 48px; padding: 0 24px; font-size: 12px; }
+  .scroll-cue { bottom: 10px; gap: 5px; }
+  .scroll-cue i { height: 22px; }
   .villa-grid { grid-template-columns: 1fr; }
   .tiers { grid-template-columns: 1fr; }
   .dest__pin { height: auto; padding: 100px 0 80px; }
