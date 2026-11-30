@@ -654,69 +654,211 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   stage1Group.add(doorHitMesh);
 
   /* ==================================================================
-     3D Lit Foyer Vestibule (z = 0 -> -6.8m)
+     WORLD-SPACE SOLID 3D ARCHITECTURAL ENTRANCE HALLWAY (z = 0 -> -7.2m)
+     100% opaque Venetian-plaster gallery walls, coffered cove ceiling,
+     and solid 3D honed-limestone portal piers opening cleanly into the
+     Double-Height Great Salon (zero ghosting or translucent wall bleed!)
      ================================================================== */
+  const hallwayGroup = new THREE.Group();
+  scene.add(hallwayGroup);
+
   const vestibuleUniforms = {
     uStoneCol: { value: new THREE.Color(MODES.golden.stoneCol) },
     uFoyerCol: { value: new THREE.Color(MODES.golden.foyerCol) },
-    uClear: { value: 0.0 },
-    uOpen: { value: 0.0 },
+    uSkyRefl:  { value: new THREE.Color(MODES.golden.skyRefl) },
+    uClear:    { value: 0.0 },
+    uOpen:     { value: 0.0 },
   };
 
+  const hallWallLen = 7.2;
+  const hallWallFlare = 0.50;
+  const hallFloorLen = 7.6;
+  const hallFloorW = openW + hallWallFlare * 2.05;
+
+  // 1. Honed-Travertine Entrance Gallery Floor (solid near threshold, melting invisibly into Salon pale limestone)
   const vestFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(leafW * 2.02, 6.8),
+    new THREE.PlaneGeometry(hallFloorW, hallFloorLen, 1, 1),
     new THREE.ShaderMaterial({
       transparent: true,
+      depthWrite: false,
+      extensions: { derivatives: true },
       uniforms: vestibuleUniforms,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uStoneCol, uFoyerCol;
+        uniform vec3 uStoneCol, uFoyerCol, uSkyRefl;
         varying vec2 vUv;
+        ${GLSL_COMMON}
         void main() {
-          float depthFade = smoothstep(0.0, 0.35, vUv.y);
-          float sideVignette = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-          float tileX = smoothstep(0.012, 0.0, abs(fract(vUv.x * 3.0) - 0.5));
-          float tileZ = smoothstep(0.012, 0.0, abs(fract(vUv.y * 7.0) - 0.5));
-          vec3 col = uStoneCol * (0.82 + 0.18 * vUv.y) * (1.0 - 0.08 * max(tileX, tileZ));
-          col += uFoyerCol * exp(-pow((vUv.x - 0.5) * 3.0, 2.0)) * 0.24 * vUv.y;
-          gl_FragColor = vec4(col, depthFade * sideVignette);
+          // vUv.y = 1.0 at front door (z = 0), 0.0 at Great Salon archway (z = -7.6m)
+          float farFade  = smoothstep(0.0, 0.62, vUv.y);
+          float sideFade = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+
+          vec2 fw = max(fwidth(vUv), vec2(0.001));
+          float jointX = 1.0 - smoothstep(0.0, fw.x * 2.2 + 0.005, abs(fract(vUv.x * 3.0) - 0.5));
+          float jointZ = 1.0 - smoothstep(0.0, fw.y * 2.2 + 0.004, abs(fract(vUv.y * 7.0) - 0.5));
+          float grain  = stoneMicroGrain(vUv * vec2(1.8, 3.2));
+
+          vec3 salonLimestone = mix(uStoneCol * 1.12, vec3(0.86, 0.84, 0.80), 0.78);
+          vec3 stone = mix(uStoneCol * 0.94, salonLimestone, smoothstep(0.96, 0.25, vUv.y)) * (0.96 + grain * 0.055);
+          stone *= 1.0 - 0.065 * max(jointX, jointZ) * vUv.y;
+
+          float centerSheen = exp(-pow((vUv.x - 0.5) * 3.0, 2.0));
+          float sconcePool  = exp(-pow((abs(vUv.x - 0.5) - 0.35) * 6.5, 2.0))
+                            * (exp(-pow((vUv.y - 0.72) * 5.0, 2.0)) + exp(-pow((vUv.y - 0.38) * 5.0, 2.0)));
+          stone += uSkyRefl * centerSheen * 0.12 * (1.0 - vUv.y * 0.5) + uFoyerCol * (centerSheen * 0.10 * vUv.y + sconcePool * 0.15);
+
+          gl_FragColor = vec4(stone, farFade * sideFade);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
       `,
     })
   );
+  vestFloor.renderOrder = 2;
   vestFloor.rotation.x = -Math.PI / 2;
-  vestFloor.position.set(doorM, doorB - 0.003, -3.45);
-  stage1Group.add(vestFloor);
+  vestFloor.position.set(doorM, doorB - 0.004, -hallFloorLen * 0.5);
+  hallwayGroup.add(vestFloor);
 
+  // 2. 100% Solid Opaque Venetian-Plaster Gallery Side Walls (writes depth so zero Salon sofas bleed through!)
   const vestWallMat = new THREE.ShaderMaterial({
-    transparent: true,
     side: THREE.DoubleSide,
     uniforms: vestibuleUniforms,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uStoneCol, uFoyerCol;
+      uniform vec3 uStoneCol, uFoyerCol, uSkyRefl;
       varying vec2 vUv;
+      ${GLSL_COMMON}
       void main() {
-        float depthFade = smoothstep(0.0, 0.45, vUv.x);
-        vec3 base = mix(uStoneCol * 0.75, uFoyerCol * 0.82, 0.55 + 0.35 * vUv.y);
-        base += uFoyerCol * smoothstep(0.65, 1.0, vUv.y) * 0.24;
-        gl_FragColor = vec4(base, depthFade * 0.92);
+        // vUv.x: 0.0 at front door (z = 0), 1.0 at solid limestone Salon archway pier (z = -7.2m)
+        float grain = stoneMicroGrain(vUv * vec2(2.6, 1.6));
+        float baseboard = 1.0 - smoothstep(0.065, 0.075, vUv.y);
+        float topCove   = smoothstep(0.89, 1.0, vUv.y);
+
+        // Architectural limestone pilaster rib midway down the gallery + corner AO
+        float pilMid = exp(-pow((vUv.x - 0.50) / 0.024, 2.0));
+        float pilSha = exp(-pow((vUv.x - 0.525) / 0.018, 2.0));
+        float cornerAO = smoothstep(0.0, 0.06, vUv.x) * smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.94, vUv.y);
+
+        // Dual warm 2700K scalloped architectural wall-sconce light washes
+        float sc1 = exp(-pow((vUv.x - 0.25) / 0.14, 2.0)) * exp(-pow((vUv.y - 0.58) / 0.34, 2.0));
+        float sc2 = exp(-pow((vUv.x - 0.75) / 0.14, 2.0)) * exp(-pow((vUv.y - 0.58) / 0.34, 2.0));
+
+        vec3 warmPlaster = mix(uStoneCol * 0.92, vec3(0.85, 0.79, 0.70), 0.45 + 0.30 * vUv.x);
+        vec3 col = warmPlaster * (0.95 + grain * 0.055) * (0.84 + 0.16 * cornerAO);
+        col = mix(col, uStoneCol * 0.68, baseboard * 0.65);
+        col *= 1.0 + pilMid * 0.08 - pilSha * 0.09;
+        col += uFoyerCol * (topCove * 0.28 + (sc1 + sc2) * 0.26);
+        col += uSkyRefl * smoothstep(0.55, 1.0, vUv.x) * 0.08;
+
+        gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
+
+  const yHallBot = doorB - 0.02;
+  const yHallTop = doorT + 0.12;
+  const hallH = yHallTop - yHallBot;
+  const xEndL = doorL - 0.03 - hallWallFlare;
+  const xEndR = doorR + 0.03 + hallWallFlare;
+
   [-1, 1].forEach((s) => {
-    const wMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, leafH * 1.04), vestWallMat);
-    wMesh.rotation.y = s < 0 ? Math.PI / 2 : -Math.PI / 2;
-    wMesh.position.set(s < 0 ? doorL - 0.18 : doorR + 0.18, (doorB + doorT) * 0.5, -2.6);
-    stage1Group.add(wMesh);
+    const g = new THREE.BufferGeometry();
+    const x0 = s < 0 ? doorL - 0.03 : doorR + 0.03;
+    const x1 = s < 0 ? xEndL : xEndR;
+    const pos = new Float32Array([
+      x0, yHallBot, -0.02,
+      x1, yHallBot, -hallWallLen,
+      x0, yHallTop, -0.02,
+      x1, yHallTop, -hallWallLen,
+    ]);
+    const uvs = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setIndex([0, 1, 2, 2, 1, 3]);
+    g.computeVertexNormals();
+    hallwayGroup.add(new THREE.Mesh(g, vestWallMat));
   });
 
+  // 3. 100% Solid Opaque Coffered Cedar & Warm Cove Hallway Ceiling (z = 0 -> -7.2m)
+  const hallCeil = new THREE.Mesh(
+    new THREE.PlaneGeometry(xEndR - xEndL + 0.12, hallWallLen, 1, 1),
+    new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: vestibuleUniforms,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uStoneCol, uFoyerCol;
+        varying vec2 vUv;
+        ${GLSL_COMMON}
+        void main() {
+          float grain = stoneMicroGrain(vUv * vec2(2.0, 3.0));
+          float beamRib = exp(-pow((fract(vUv.y * 3.0) - 0.5) / 0.08, 2.0));
+          float coveEdge = smoothstep(0.35, 0.49, abs(vUv.x - 0.5));
+          float pendantGlow = exp(-pow((vUv.x - 0.5) * 3.0, 2.0)) * exp(-pow((vUv.y - 0.36) * 3.2, 2.0));
+
+          vec3 plaster = mix(uStoneCol * 0.84, vec3(0.82, 0.76, 0.67), 0.45);
+          vec3 cedar   = vec3(0.38, 0.25, 0.16);
+          vec3 col = mix(plaster, cedar, beamRib * 0.72) * (0.95 + grain * 0.05);
+          col += uFoyerCol * (coveEdge * 0.32 + pendantGlow * 0.34);
+
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    })
+  );
+  hallCeil.rotation.x = Math.PI / 2;
+  hallCeil.position.set(doorM, yHallTop, -hallWallLen * 0.5);
+  hallwayGroup.add(hallCeil);
+
+  // 4. Solid 3D Honed-Limestone Portal Piers & Cedar Architrave Lintel at z = -7.2m (frames the Great Salon!)
+  const pierMat = new THREE.ShaderMaterial({
+    uniforms: vestibuleUniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldNormal;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uStoneCol, uFoyerCol, uSkyRefl;
+      varying vec3 vWorldNormal;
+      varying vec2 vUv;
+      ${GLSL_COMMON}
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        float g = stoneMicroGrain(vUv * vec2(1.4, 2.2));
+        vec3 base = mix(uStoneCol * 0.92, vec3(0.84, 0.78, 0.69), 0.50) * (0.94 + g * 0.06);
+        float salonBounce = max(0.0, -N.z) * 0.12 + max(0.0, abs(N.x)) * 0.08;
+        base += uSkyRefl * salonBounce + uFoyerCol * max(0.0, N.z) * 0.10;
+        gl_FragColor = vec4(base, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+
+  const pierW = 0.62;
+  const pierDepth = 0.34;
+  [-1, 1].forEach((s) => {
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(pierW, hallH + 0.4, pierDepth), pierMat);
+    pier.position.set(s < 0 ? xEndL - pierW * 0.46 : xEndR + pierW * 0.46, (yHallBot + yHallTop) * 0.5 + 0.15, -hallWallLen);
+    hallwayGroup.add(pier);
+  });
+  const architraveH = 0.42;
+  const architrave = new THREE.Mesh(new THREE.BoxGeometry((xEndR - xEndL) + pierW * 2.0, architraveH, pierDepth), pierMat);
+  architrave.position.set(doorM, yHallTop + architraveH * 0.45, -hallWallLen);
+  hallwayGroup.add(architrave);
+
+  // 5. Gentle Interior Eye-Adaptation Veil (clears smoothly as doors swing open, long before crossing z = 0)
   const foyerVeil = new THREE.Mesh(
-    new THREE.PlaneGeometry(leafW * 2.5, leafH * 1.15),
+    new THREE.PlaneGeometry(openW * 1.15, leafH * 1.08),
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -728,8 +870,8 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         varying vec2 vUv;
         void main() {
           float radial = smoothstep(0.75, 0.0, length((vUv - vec2(0.5, 0.55)) * vec2(1.0, 0.85)));
-          float alpha = (1.0 - uClear) * (0.42 + 0.24 * radial) * smoothstep(0.0, 0.10, uOpen);
-          vec3 col = uFoyerCol * (0.72 + 0.28 * vUv.y);
+          float alpha = (1.0 - uClear) * (0.26 + 0.16 * radial) * smoothstep(0.0, 0.08, uOpen);
+          vec3 col = uFoyerCol * (0.76 + 0.24 * vUv.y);
           gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -737,11 +879,15 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       `,
     })
   );
-  foyerVeil.position.set(doorM, (doorB + doorT) * 0.5, -0.65);
-  stage1Group.add(foyerVeil);
+  foyerVeil.renderOrder = 3;
+  foyerVeil.position.set(doorM, doorMidY, -0.38);
+  hallwayGroup.add(foyerVeil);
 
   /* ==================================================================
      STAGE 2: Double-Height Great Salon (z = -16.5)
+     True coaxial terrace cutout + 3D espresso-bronze terrace portal jambs
+     so Stage 3's live Infinity Pool & Sea are visible in true 3D depth
+     right through the sliding Fresnel-glass doors (zero ghosting!)
      ================================================================== */
   const stage2Group = new THREE.Group();
   stage2Group.position.set(doorM, CFG.s2Y, Z2);
@@ -749,14 +895,17 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
 
   const tL = uvToX(CFG.terrUL), tR = uvToX(CFG.terrUR);
   const tB = uvToY(CFG.terrVB), tT = uvToY(CFG.terrVT);
-  const tLeafW = (tR - tL) * 0.5;
+  const tOpenW = tR - tL;
+  const tLeafW = tOpenW * 0.5;
   const tLeafH = tT - tB;
+  const tMidX = (tL + tR) * 0.5;
+  const tMidY = (tB + tT) * 0.5;
   const [swL, swR, swB, swT] = CFG.salonWallBox;
 
   const s2Uniforms = {
     uTexA: { value: null }, uTexB: { value: null }, uMorph: { value: 0 },
     uTime: { value: 0 }, uPassFade: { value: 1.0 },
-    uPortalReveal: { value: 0.0 },
+    uSunBloom: { value: 0.0 },
     uGlintCol: { value: new THREE.Color(MODES.golden.glint) },
     uSkyRefl: { value: new THREE.Color(MODES.golden.skyRefl) },
     uMouse: { value: new THREE.Vector2(0, 0) },
@@ -769,6 +918,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       transparent: true,
       vertexShader: /* glsl */ `
         varying vec2 vUv;
+        varying vec3 vWorldPos;
         void main() {
           vUv = uv;
           vec3 p = position;
@@ -779,42 +929,43 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
           float floorRelief = pow(max(0.0, (${CFG.terrVB.toFixed(4)} - uv.y) / ${CFG.terrVB.toFixed(4)}), 1.38) * 3.8;
           float sideWalls   = pow(smoothstep(0.22, 0.50, abs(uv.x - 0.5)), 1.35) * 2.4;
           p.z += (floorRelief + sideWalls) * away;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform sampler2D uTexA, uTexB;
-        uniform float uMorph, uTime, uPassFade, uPortalReveal;
+        uniform float uMorph, uTime, uPassFade, uSunBloom;
         uniform vec3 uGlintCol, uSkyRefl;
         uniform vec2 uMouse;
         varying vec2 vUv;
+        varying vec3 vWorldPos;
         ${GLSL_COMMON}
 
         void main() {
+          // Clean physical cutout of the central terrace doorway — Stage 3 infinity pool & sea live directly behind!
+          float inTerrX = step(${CFG.terrUL.toFixed(4)}, vUv.x) * step(vUv.x, ${CFG.terrUR.toFixed(4)});
+          float inTerrY = step(${CFG.terrVB.toFixed(4)}, vUv.y) * step(vUv.y, ${CFG.terrVT.toFixed(4)});
+          if (inTerrX * inTerrY > 0.5) discard;
+
           vec3 colA = texture2D(uTexA, clamp(vUv, 0.001, 0.999)).rgb;
           vec3 colB = texture2D(uTexB, clamp(vUv, 0.001, 0.999)).rgb;
           vec3 col = mix(colA, colB, uMorph);
 
-          // Luminance-masked sea shimmer so window mullions stay 100% straight
-          float lum = dot(col, vec3(0.299, 0.587, 0.114));
-          float seaWin = smoothstep(0.36, 0.40, vUv.x) * smoothstep(0.64, 0.60, vUv.x)
-                       * smoothstep(0.43, 0.45, vUv.y) * smoothstep(0.52, 0.49, vUv.y)
-                       * smoothstep(0.28, 0.48, lum);
-          if (seaWin > 0.01) {
-            vec2 wg = waveGrad(vec2(vUv.x * 65.0, vUv.y * 230.0), uTime * 0.95);
-            col += uGlintCol * smoothstep(0.42, 0.95, wg.x * 0.6 + wg.y * 0.6) * 0.05 * seaWin;
+          // Tactile honed-limestone micro-grain as camera glides across the Great Salon floor
+          float camDist = length(cameraPosition - vWorldPos);
+          float floorMask = smoothstep(${CFG.terrVB.toFixed(3)}, ${(CFG.terrVB - 0.06).toFixed(3)}, vUv.y);
+          float closeBoost = smoothstep(16.0, 3.0, camDist) * floorMask;
+          if (closeBoost > 0.01) {
+            col *= 1.0 + stoneMicroGrain(vUv * vec2(1.1, 1.3)) * 0.05 * closeBoost;
           }
 
-          float aisle = smoothstep(0.0, 0.35, ${CFG.terrVB.toFixed(3)} - vUv.y) * exp(-pow((vUv.x - 0.5) / 0.13, 2.0));
-          col += uGlintCol * aisle * 0.03;
+          // Warm coastal sunlight bloom spilling onto the limestone aisle as the 3D glass terrace doors part
+          float aisle = smoothstep(0.0, 0.36, ${CFG.terrVB.toFixed(3)} - vUv.y) * exp(-pow((vUv.x - 0.5) / 0.15, 2.0));
+          col += mix(uGlintCol, uSkyRefl, 0.5) * aisle * (0.03 + 0.065 * uSunBloom);
 
-          float inDoor = smoothstep(${(CFG.terrUL - 0.004).toFixed(4)}, ${(CFG.terrUL + 0.010).toFixed(4)}, vUv.x)
-                       * smoothstep(${(CFG.terrUR + 0.004).toFixed(4)}, ${(CFG.terrUR - 0.010).toFixed(4)}, vUv.x)
-                       * smoothstep(${(CFG.terrVB - 0.004).toFixed(4)}, ${(CFG.terrVB + 0.014).toFixed(4)}, vUv.y)
-                       * smoothstep(${(CFG.terrVT + 0.004).toFixed(4)}, ${(CFG.terrVT - 0.014).toFixed(4)}, vUv.y);
-
-          float doorAlpha = 1.0 - inDoor * uPortalReveal;
-          gl_FragColor = vec4(col, doorAlpha * uPassFade);
+          gl_FragColor = vec4(col, uPassFade);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -822,6 +973,53 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     })
   );
   stage2Group.add(s2Mesh);
+
+  // 3D Dark Espresso-Bronze Terrace Portal Jambs, Head Bar & Flush Limestone Sill (matches Stage 2 mullions!)
+  const tJambMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uDoorBase: doorUniforms.uDoorBase,
+      uSkyRefl: s2Uniforms.uSkyRefl,
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vViewDir = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uDoorBase, uSkyRefl;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(vViewDir);
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+        vec3 col = uDoorBase * 0.68 + uSkyRefl * (0.03 + 0.07 * fres);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+
+  const tFrameDepth = 0.26;
+  const tJambW = 0.044;
+  [-1, 1].forEach((s) => {
+    const tj = new THREE.Mesh(new THREE.BoxGeometry(tJambW, tLeafH + tJambW * 1.4, tFrameDepth), tJambMat);
+    tj.position.set(s < 0 ? tL - tJambW * 0.36 : tR + tJambW * 0.36, tMidY, -tFrameDepth * 0.42);
+    stage2Group.add(tj);
+  });
+  const tHead = new THREE.Mesh(new THREE.BoxGeometry(tOpenW + tJambW * 1.8, tJambW, tFrameDepth), tJambMat);
+  tHead.position.set(tMidX, tT + tJambW * 0.36, -tFrameDepth * 0.42);
+  stage2Group.add(tHead);
+
+  const tSill = new THREE.Mesh(new THREE.BoxGeometry(tOpenW + tJambW * 1.8, 0.024, tFrameDepth + 0.08), sillMat);
+  tSill.position.set(tMidX, tB - 0.008, -tFrameDepth * 0.40);
+  stage2Group.add(tSill);
 
   // True Pocket-Mullion 3D Fresnel-Glass Sliding Terrace Doors
   const sliderGlassUniforms = {
@@ -854,11 +1052,11 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
         float borderX = step(vUv.x, 0.018) + step(0.982, vUv.x);
         float borderY = step(vUv.y, 0.010) + step(0.990, vUv.y);
         float frame = clamp(borderX + borderY, 0.0, 1.0);
-        float sheen = smoothstep(0.55, 0.98, sin((vUv.x * 1.4 + vUv.y * 0.9 - uMouse.x * 0.12) * 5.2));
-        vec3 glassCol = uSkyRefl * (0.45 + 0.55 * sheen);
-        vec3 frameCol = vec3(0.11, 0.078, 0.058) + uSkyRefl * 0.06;
+        float sheen = smoothstep(0.52, 0.98, sin((vUv.x * 1.4 + vUv.y * 0.9 - uMouse.x * 0.12) * 5.0));
+        vec3 glassCol = uSkyRefl * (0.48 + 0.52 * sheen);
+        vec3 frameCol = vec3(0.11, 0.082, 0.065) + uSkyRefl * 0.05;
         vec3 col = mix(glassCol, frameCol, frame);
-        float alpha = mix(0.045 + sheen * 0.075, 0.92, frame) * uSlideFade;
+        float alpha = mix(0.055 + sheen * 0.075, 0.94, frame) * uSlideFade;
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1187,24 +1385,72 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     loadMode('night');
   })();
 
-  function sampleCameraZ(p) {
-    if (p < 0.38) {
-      const k = smooth01(p, 0.0, 0.38);
-      return THREE.MathUtils.lerp(CFG.zStart, -0.5, k);
-    } else if (p < 0.66) {
-      const k = (p - 0.38) / 0.28;
-      return THREE.MathUtils.lerp(-0.5, CFG.portrait ? -6.5 : -11.6, k);
-    } else if (p < 0.83) {
-      const k = smooth01(p, 0.66, 0.83);
-      return THREE.MathUtils.lerp(CFG.portrait ? -6.5 : -11.6, -16.8, k);
-    } else {
-      const k = smooth01(p, 0.83, 1.0);
-      return THREE.MathUtils.lerp(-16.8, CFG.zEnd, k);
+  // Fritsch-Carlson Monotone Cubic Hermite Spline: 100% C1-continuous, strictly kink-free & zero mid-walk stops!
+  function makeSpline(xs, ys, startSlopeScale = 1, endSlopeZero = false) {
+    const n = xs.length;
+    const d = new Array(n - 1);
+    const m = new Array(n);
+    for (let i = 0; i < n - 1; i++) d[i] = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
+    m[0] = d[0] * startSlopeScale;
+    for (let i = 1; i < n - 1; i++) {
+      m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) * 0.5;
     }
+    m[n - 1] = endSlopeZero ? 0 : d[n - 2];
+    for (let i = 0; i < n - 1; i++) {
+      if (Math.abs(d[i]) < 1e-6) {
+        m[i] = 0;
+        m[i + 1] = 0;
+      } else {
+        const a = m[i] / d[i];
+        const b = m[i + 1] / d[i];
+        const h = Math.hypot(a, b);
+        if (h > 3) {
+          const s = 3 / h;
+          m[i] = s * a * d[i];
+          m[i + 1] = s * b * d[i];
+        }
+      }
+    }
+    return (xRaw) => {
+      const x = THREE.MathUtils.clamp(xRaw, xs[0], xs[n - 1]);
+      let i = 0;
+      while (i < n - 2 && x > xs[i + 1]) i++;
+      const h = xs[i + 1] - xs[i];
+      const t = (x - xs[i]) / h;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      return (
+        (2 * t3 - 3 * t2 + 1) * ys[i] +
+        (t3 - 2 * t2 + t) * h * m[i] +
+        (-2 * t3 + 3 * t2) * ys[i + 1] +
+        (t3 - t2) * h * m[i + 1]
+      );
+    };
   }
+
+  // Coaxial Steadicam waypoints: Courtyard (0.0) -> Front Door (0.28) -> Hallway Exit (0.48) -> Salon (0.68) -> Terrace Door (0.80) -> Pool Deck (1.0)
+  const sampleCameraZ = makeSpline(
+    [0.00, 0.28, 0.48, 0.68, 0.80, 1.00],
+    CFG.portrait
+      ? [CFG.zStart, 0.0, -7.4, -13.6, -16.8, CFG.zEnd]
+      : [CFG.zStart, 0.0, -7.8, -14.0, -16.8, CFG.zEnd],
+    0.45,
+    true
+  );
+
+  const sampleCameraY = makeSpline(
+    [0.00, 0.28, 0.48, 0.68, 0.80, 1.00],
+    CFG.portrait
+      ? [-0.15, 0.16, 0.04, -0.16, -0.29, -0.35]
+      : [-0.44, -0.88, -0.92, -0.96, -1.02, -1.06],
+    0.5,
+    true
+  );
 
   let prevNow = performance.now();
   let elapsed = 0;
+  let prevBaseZ = CFG.zStart;
+  let stepAmp = 0;
 
   function tick() {
     requestAnimationFrame(tick);
@@ -1230,6 +1476,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       s1Uniforms.uSkyRefl.value.copy(fromSkyRefl).lerp(toSkyRefl, k);
       s2Uniforms.uSkyRefl.value.copy(s1Uniforms.uSkyRefl.value);
       s3Uniforms.uSkyRefl.value.copy(s1Uniforms.uSkyRefl.value);
+      vestibuleUniforms.uSkyRefl.value.copy(s1Uniforms.uSkyRefl.value);
       sliderGlassUniforms.uSkyRefl.value.copy(s1Uniforms.uSkyRefl.value);
 
       s3Uniforms.uCaustic.value.copy(fromCaustic).lerp(toCaustic, k);
@@ -1251,76 +1498,88 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       s3Uniforms.uGlintInt.value = gi;
     }
 
-    const inPost = (rig.post || 0) > 0.015;
-    if (inPost && smoothScroll < 0.90) smoothScroll = 0.90;
-    const scrollDamp = inPost ? 0.000002 : 0.00045;
-    smoothScroll += ((inPost ? 1 : rig.scroll) - smoothScroll) * (1 - Math.pow(scrollDamp, dt));
-    smoothPost += ((rig.post || 0) - smoothPost) * (1 - Math.pow(0.0006, dt));
+    // Silky continuous scroll tracking (zero discontinuous jumps or double-damping lag!)
+    const targetP = (rig.post || 0) > 0.002 ? 1.0 : rig.scroll;
+    smoothScroll += (targetP - smoothScroll) * (1 - Math.exp(-9.5 * dt));
+    smoothPost += ((rig.post || 0) - smoothPost) * (1 - Math.exp(-7.5 * dt));
     const p = smoothScroll;
 
-    const idleX = reduceMotion ? 0 : Math.sin(t * 0.34) * 0.055;
-    const idleY = reduceMotion ? 0 : Math.cos(t * 0.26) * 0.038;
-    mouseLerp.x += (mouse.x + idleX - mouseLerp.x) * (1 - Math.pow(0.0016, dt));
-    mouseLerp.y += (mouse.y + idleY - mouseLerp.y) * (1 - Math.pow(0.0016, dt));
+    const idleX = reduceMotion ? 0 : Math.sin(t * 0.32) * 0.048;
+    const idleY = reduceMotion ? 0 : Math.cos(t * 0.24) * 0.034;
+    mouseLerp.x += (mouse.x + idleX - mouseLerp.x) * (1 - Math.exp(-6.5 * dt));
+    mouseLerp.y += (mouse.y + idleY - mouseLerp.y) * (1 - Math.exp(-6.5 * dt));
 
     s1Uniforms.uMouse.value.copy(mouseLerp);
     doorUniforms.uMouse.value.copy(mouseLerp);
     s2Uniforms.uMouse.value.copy(mouseLerp);
     sliderGlassUniforms.uMouse.value.copy(mouseLerp);
 
-    // 1. Animate Infinite-Resolution 3D Bronze Double Doors
-    doorHoverAmt += ((doorHovered ? 1 : 0) - doorHoverAmt) * (1 - Math.pow(0.0008, dt));
-    const scrollDoorOpen = smooth01(p, 0.05, 0.29);
+    // 1. Swing 3D Oiled-Bronze Double Doors fully open ahead of arrival (p = 0.02 -> 0.22, well before threshold at p = 0.28)
+    doorHoverAmt += ((doorHovered ? 1 : 0) - doorHoverAmt) * (1 - Math.exp(-7.0 * dt));
+    const scrollDoorOpen = easeInOut(THREE.MathUtils.clamp((p - 0.02) / 0.20, 0, 1));
     const doorOpen = Math.max(scrollDoorOpen, doorHoverAmt * 0.20);
-    const maxAngle = Math.PI * 0.48;
+    const maxAngle = Math.PI * 0.49;
     leftDoorPivot.rotation.y = doorOpen * maxAngle;
     rightDoorPivot.rotation.y = -doorOpen * maxAngle;
     doorUniforms.uOpen.value = doorOpen;
     vestibuleUniforms.uOpen.value = doorOpen;
-    vestibuleUniforms.uClear.value = smooth01(p, 0.11, 0.27);
+    vestibuleUniforms.uClear.value = smooth01(p, 0.05, 0.19);
 
-    // 2. Animate Stage 2 3D Pocket-Mullion Glass Doors & Stage 3 Portal Reveal
-    const terraceOpen = smooth01(p, 0.42, 0.65);
+    // 2. Slide Stage 2 3D Pocket-Mullion Glass Doors smoothly apart as camera glides from Hallway into Salon (p = 0.36 -> 0.64)
+    const terraceOpen = easeInOut(THREE.MathUtils.clamp((p - 0.36) / 0.28, 0, 1));
     leftSlider.position.x = THREE.MathUtils.lerp(leftSlider.userData.closedX, leftSlider.userData.openX, terraceOpen);
     rightSlider.position.x = THREE.MathUtils.lerp(rightSlider.userData.closedX, rightSlider.userData.openX, terraceOpen);
-    sliderGlassUniforms.uSlideFade.value = 1 - smooth01(p, 0.56, 0.66);
-    s2Uniforms.uPortalReveal.value = smooth01(p, 0.58, 0.74);
+    sliderGlassUniforms.uSlideFade.value = 1 - smooth01(p, 0.54, 0.65);
+    s2Uniforms.uSunBloom.value = terraceOpen;
 
-    // 3. Camera Trajectory
+    // 3. Continuous Steadicam Trajectory + Subtle Organic Footstep Cadence + Dynamic Salon FOV Breathing
     const introK = easeInOut(rig.intro);
-    const baseZ = sampleCameraZ(p) - smoothPost * (CFG.portrait ? 0.55 : 1.25) + (1 - introK) * 3.8;
+    const baseZ = sampleCameraZ(p) - smoothPost * (CFG.portrait ? 0.55 : 1.25) + (1 - introK) * 3.6;
+    const speed = Math.min(Math.abs(baseZ - prevBaseZ) / Math.max(dt, 0.001), 18) / 18;
+    prevBaseZ = baseZ;
+    stepAmp += ((reduceMotion ? 0 : speed) - stepAmp) * (1 - Math.exp(-8.0 * dt));
+    const walkBobY = Math.sin(baseZ * 1.85) * 0.014 * stepAmp;
+    const walkBobX = Math.cos(baseZ * 0.925) * 0.008 * stepAmp;
+
+    // Subtle +2.0 deg lens breadth inside the double-height Great Salon so space opens up naturally
+    const salonBell = Math.sin(smooth01(p, 0.22, 0.86) * Math.PI);
+    const targetFov = CFG.fov + salonBell * 2.0 - smooth01(p, 0.85, 1.0) * 0.4;
+    if (Math.abs(camera.fov - targetFov) > 0.01) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
 
     const postDriftX = Math.sin(smoothPost * Math.PI * 1.5) * (CFG.portrait ? 0.12 : 0.20);
-    const yStart = CFG.portrait ? -0.15 : -0.44;
-    const yDoor  = CFG.portrait ? 0.18 : -0.86;
-    const yTerr  = CFG.portrait ? -0.45 : -1.06;
-    const baseY = THREE.MathUtils.lerp(yStart, yDoor, smooth01(p, 0.0, 0.28))
-                + THREE.MathUtils.lerp(0.0, yTerr - yDoor, smooth01(p, 0.66, 0.90))
-                + smoothPost * 0.08;
+    const baseY = sampleCameraY(p) + walkBobY + smoothPost * 0.08;
 
-    const nearDoor1 = 1 - 0.78 * Math.exp(-Math.pow((baseZ - 0.6) / 2.2, 2));
-    const nearDoor2 = 1 - 0.72 * Math.exp(-Math.pow((baseZ - (Z2 + 0.6)) / 2.4, 2));
+    // Center camera gently when passing close to either doorway jamb so you never clip a frame
+    const nearDoor1 = 1 - 0.82 * Math.exp(-Math.pow((baseZ - 0.3) / 2.0, 2));
+    const nearDoor2 = 1 - 0.78 * Math.exp(-Math.pow((baseZ - (Z2 + 0.3)) / 2.2, 2));
     const swayScale = nearDoor1 * nearDoor2 * (CFG.portrait ? 0.35 : 1.0);
 
     camera.position.set(
-      doorM + postDriftX + mouseLerp.x * 0.65 * swayScale,
-      baseY + mouseLerp.y * 0.32 * swayScale + (1 - introK) * 0.45,
+      doorM + postDriftX + walkBobX + mouseLerp.x * 0.62 * swayScale,
+      baseY + mouseLerp.y * 0.30 * swayScale + (1 - introK) * 0.42,
       baseZ
     );
 
     camera.lookAt(
-      doorM + postDriftX * 0.5 + mouseLerp.x * 0.85 * swayScale,
-      baseY - 0.06 + mouseLerp.y * 0.45 * swayScale,
-      baseZ - 11.0
+      doorM + postDriftX * 0.5 + mouseLerp.x * 0.82 * swayScale,
+      baseY - 0.055 + mouseLerp.y * 0.42 * swayScale,
+      baseZ - 11.5
     );
 
-    // 4. Smart Portal Occlusion Culling
-    s1Uniforms.uPassFade.value = smooth01(baseZ, 0.35, 2.2);
-    stage1Group.visible = baseZ > -0.35;
+    // 4. Zero-Ghost Physical Portal Culling (planes stay 100% solid until doorway surround is already outside viewport!)
+    s1Uniforms.uPassFade.value = smooth01(baseZ, 0.08, 0.85);
+    stage1Group.visible = baseZ > -0.25;
 
-    s2Uniforms.uPassFade.value = smooth01(baseZ, Z2 + 0.45, Z2 + 2.4);
-    stage2Group.visible = (doorOpen > 0.004 || baseZ < 0.35) && baseZ > Z2 - 0.35;
-    stage3Group.visible = p > 0.54 || baseZ < Z2 + 0.8;
+    hallwayGroup.visible = (doorOpen > 0.004 || baseZ < 1.5) && baseZ > -9.4;
+
+    s2Uniforms.uPassFade.value = smooth01(baseZ, Z2 + 0.08, Z2 + 0.85);
+    stage2Group.visible = (doorOpen > 0.004 || baseZ < 1.5) && baseZ > Z2 - 0.25;
+
+    // Stage 3 Sea Terrace is continuously visible down the central sightline as soon as the front doors crack open!
+    stage3Group.visible = doorOpen > 0.004 || baseZ < 1.5;
 
     s1Uniforms.uTime.value = t;
     s2Uniforms.uTime.value = t;

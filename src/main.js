@@ -108,7 +108,7 @@ function splitWords(el) {
 let lenis;
 function initScroll() {
   if (reduceMotion) return;
-  lenis = new Lenis({ duration: 1.15, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
+  lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.92, smoothWheel: true });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
@@ -126,12 +126,13 @@ function scrollTo(target) {
    ========================================================= */
 let hero = null;
 
-function jumpToHeroProgress(targetP, duration = 2.8) {
+function jumpToHeroProgress(targetP, duration = 3.8) {
   const wrap = $('#heroJourney');
   if (!wrap) return;
   const maxScroll = Math.max(1, wrap.offsetHeight - window.innerHeight);
   const y = wrap.offsetTop + targetP * maxScroll;
-  if (lenis) lenis.scrollTo(y, { duration });
+  const cineEase = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  if (lenis) lenis.scrollTo(y, { duration, easing: cineEase });
   else window.scrollTo({ top: y, behavior: 'smooth' });
 }
 
@@ -144,10 +145,10 @@ function handleHeroFrame(p, doorHovered) {
   // 1. Fade & glide arrival editorial lockup cleanly as user steps toward the front doors
   const content = $('#heroContent');
   if (content) {
-    if (p > 0.004 || inHoverPage) {
-      const fade = inHoverPage ? 0 : Math.max(0, 1 - p / 0.12);
+    if (p > 0.003 || inHoverPage) {
+      const fade = inHoverPage ? 0 : Math.max(0, 1 - p / 0.13);
       content.style.opacity = fade;
-      content.style.transform = `translate3d(0, ${-p * 260}px, 0)`;
+      content.style.transform = `translate3d(0, ${-p * 190}px, 0)`;
       content.style.pointerEvents = fade > 0.15 ? 'auto' : 'none';
     } else if (hero && hero.rig.intro > 0.95) {
       content.style.opacity = '1';
@@ -159,11 +160,11 @@ function handleHeroFrame(p, doorHovered) {
   // 2. Fade minimalist scroll hairline as soon as scrolling starts
   const cue = $('#scrollCue');
   if (cue && hero && hero.rig.intro > 0.95) {
-    cue.classList.toggle('is-hidden', p > 0.03 || inHoverPage);
+    cue.classList.toggle('is-hidden', p > 0.025 || inHoverPage);
   }
 
   // 3. Soften corner contrast scrim inside the villa; bring in subtle radial veil when page content hovers over Sea Terrace
-  const shadeAmt = inHoverPage ? 0.14 : p < 0.16 ? 1 : Math.max(0.18, 1 - ((p - 0.16) / 0.24) * 0.82);
+  const shadeAmt = inHoverPage ? 0.14 : p < 0.14 ? 1 : Math.max(0.16, 1 - ((p - 0.14) / 0.22) * 0.84);
   $('#heroShade')?.style.setProperty('--shade', shadeAmt.toFixed(3));
 
   const veilAmt = Math.min(1, overPx / Math.max(1, window.innerHeight * 0.55));
@@ -194,7 +195,7 @@ async function initHero() {
   return new Promise((resolve) => {
     hero = createHero(canvas, {
       onReady: resolve,
-      onEnterClick: () => jumpToHeroProgress(0.98, 3.0),
+      onEnterClick: () => jumpToHeroProgress(1.0, 3.8),
       onFrame: handleHeroFrame,
     });
   });
@@ -202,13 +203,13 @@ async function initHero() {
 
 function heroIntro() {
   const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
-  if (hero) tl.to(hero.rig, { intro: 1, duration: reduceMotion ? 0 : 2.6, ease: 'power3.inOut' }, 0);
-  tl.to('.hero__title .word', { y: 0, duration: 1.45, stagger: 0.075 }, 0.55)
-    .to('[data-hero-fade]', { opacity: 1, y: 0, duration: 1.25, stagger: 0.09 }, 1.0)
-    .to('.nav', { opacity: 1, y: 0, duration: 1.1 }, 0.85)
-    .add(() => $('#anna').classList.add('is-ready'), 2.0);
+  if (hero) tl.to(hero.rig, { intro: 1, duration: reduceMotion ? 0 : 2.5, ease: 'power3.inOut' }, 0);
+  tl.to('.hero__title .word', { y: 0, duration: 1.4, stagger: 0.07 }, 0.5)
+    .to('[data-hero-fade]', { opacity: 1, y: 0, duration: 1.2, stagger: 0.085 }, 0.95)
+    .to('.nav', { opacity: 1, y: 0, duration: 1.05 }, 0.8)
+    .add(() => $('#anna').classList.add('is-ready'), 1.9);
 
-  // 1. Scrub the 3D walkthrough from Courtyard (0%) -> Front Doors -> Great Salon -> Sea Terrace (100%)
+  // 1. Scrub the 3D walkthrough from Courtyard (0%) -> Front Doors -> Entrance Hallway -> Great Salon -> Sea Terrace (100%)
   ScrollTrigger.create({
     trigger: '#heroJourney',
     start: 'top top',
@@ -229,7 +230,7 @@ function heroIntro() {
   });
 
   // Primary CTA glides smoothly all the way inside onto the Sea Terrace
-  $('#heroStepIn')?.addEventListener('click', () => jumpToHeroProgress(0.98, 3.0));
+  $('#heroStepIn')?.addEventListener('click', () => jumpToHeroProgress(1.0, 3.8));
 }
 
 function initTimeOfDay() {
@@ -294,7 +295,7 @@ function initAnimations() {
             const i = Math.min(destinations.length, Math.floor(s.progress * destinations.length) + 1);
             $('#destIndex').textContent = String(i).padStart(2, '0');
             gsap.set('#destBar', { scaleX: 0.16 + s.progress * 0.84 });
-            const sk = gsap.utils.clamp(-4, 4, -s.getVelocity() / 650);
+            const sk = gsap.utils.clamp(-1.6, 1.6, -s.getVelocity() / 900);
             skewQuick.forEach((fn) => fn(sk));
           },
         },
@@ -336,11 +337,11 @@ function initAnimations() {
     );
   }
 
-  // split headings
+  // split headings (composed vertical architectural reveal — zero playful rotation)
   $$('.split').forEach((el) => {
     splitWords(el);
     gsap.from(el.querySelectorAll('.sl > span'), {
-      yPercent: 110, rotate: 3, duration: 1.3, ease: 'expo.out', stagger: 0.04,
+      yPercent: 106, duration: 1.25, ease: 'expo.out', stagger: 0.035,
       scrollTrigger: { trigger: el, start: 'top 92%', once: true },
     });
   });
@@ -355,7 +356,7 @@ function initAnimations() {
 
   // curtain image reveals
   $$('.img-reveal').forEach((el) => {
-    gsap.fromTo(el, { '--curtain': 1 }, { '--curtain': 0, duration: 1.4, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
+    gsap.fromTo(el, { '--curtain': 1 }, { '--curtain': 0, duration: 1.35, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
   });
 
   // parallax images
@@ -378,7 +379,7 @@ function initAnimations() {
   });
 
   // villa cards stagger in
-  gsap.set('.vcard', { opacity: 0, y: 42 });
+  gsap.set('.vcard', { opacity: 0, y: 36 });
   ScrollTrigger.batch('.vcard', {
     start: 'top 98%',
     once: true,
@@ -389,7 +390,7 @@ function initAnimations() {
   // badge rotation boost on scroll
   gsap.to('.badge-rot', { rotate: 180, ease: 'none', scrollTrigger: { trigger: '#experience', start: 'top bottom', end: 'bottom top', scrub: true } });
 
-  // cinematic framed window (expands into a hovering panoramic frame leaving the Sea Terrace visible around all 4 edges)
+  // cinematic framed window (crisp 2px architectural gallery aperture over Sea Terrace)
   const frame = $('.cine__frame');
   const text = $('.cine__text');
   ScrollTrigger.create({
@@ -398,9 +399,9 @@ function initAnimations() {
       const k = gsap.parseEase('power2.inOut')(Math.min(p / 0.6, 1));
       frame.style.setProperty('--ci', `${24 - 14 * k}%`);
       frame.style.setProperty('--cx', `${28 - 21 * k}%`);
-      frame.style.setProperty('--cr', `28px`);
-      frame.style.setProperty('--cs', 1.26 - 0.22 * k);
-      frame.style.setProperty('--co', 0.18 + 0.26 * k);
+      frame.style.setProperty('--cr', `2px`);
+      frame.style.setProperty('--cs', 1.24 - 0.20 * k);
+      frame.style.setProperty('--co', 0.22 + 0.26 * k);
       text.style.setProperty('--ct', Math.max(0, Math.min((p - 0.42) / 0.3, 1)));
     },
   });
@@ -471,14 +472,14 @@ function closeMenu() {
 }
 
 /* =========================================================
-   Cursor + magnetic + tilt
+   Cursor + magnetic + composed architectural hover
    ========================================================= */
 function initPointer() {
   if (window.matchMedia('(hover: none)').matches) return;
   const cursor = $('#cursor');
   const label = $('#cursorLabel');
-  const xTo = gsap.quickTo(cursor, 'x', { duration: 0.35, ease: 'power3' });
-  const yTo = gsap.quickTo(cursor, 'y', { duration: 0.35, ease: 'power3' });
+  const xTo = gsap.quickTo(cursor, 'x', { duration: 0.3, ease: 'power3' });
+  const yTo = gsap.quickTo(cursor, 'y', { duration: 0.3, ease: 'power3' });
   window.addEventListener('pointermove', (e) => { xTo(e.clientX); yTo(e.clientY); });
 
   document.addEventListener('pointerover', (e) => {
@@ -492,9 +493,9 @@ function initPointer() {
   $$('.magnetic').forEach((el) => {
     el.addEventListener('pointermove', (e) => {
       const r = el.getBoundingClientRect();
-      gsap.to(el, { x: (e.clientX - r.left - r.width / 2) * 0.25, y: (e.clientY - r.top - r.height / 2) * 0.35, duration: 0.6, ease: 'power3' });
+      gsap.to(el, { x: (e.clientX - r.left - r.width / 2) * 0.16, y: (e.clientY - r.top - r.height / 2) * 0.22, duration: 0.5, ease: 'power3.out' });
     });
-    el.addEventListener('pointerleave', () => gsap.to(el, { x: 0, y: 0, duration: 0.9, ease: 'elastic.out(1, 0.4)' }));
+    el.addEventListener('pointerleave', () => gsap.to(el, { x: 0, y: 0, duration: 0.65, ease: 'expo.out' }));
   });
 
   $$('.vcard').forEach((card) => {
@@ -502,9 +503,9 @@ function initPointer() {
       const r = card.getBoundingClientRect();
       const px = (e.clientX - r.left) / r.width - 0.5;
       const py = (e.clientY - r.top) / r.height - 0.5;
-      gsap.to(card, { rotateY: px * 8, rotateX: -py * 8, transformPerspective: 900, duration: 0.6, ease: 'power3' });
+      gsap.to(card, { rotateY: px * 2.2, rotateX: -py * 2.2, transformPerspective: 1100, duration: 0.55, ease: 'power3.out' });
     });
-    card.addEventListener('pointerleave', () => gsap.to(card, { rotateY: 0, rotateX: 0, duration: 1, ease: 'elastic.out(1, 0.5)' }));
+    card.addEventListener('pointerleave', () => gsap.to(card, { rotateY: 0, rotateX: 0, duration: 0.75, ease: 'expo.out' }));
   });
 }
 
