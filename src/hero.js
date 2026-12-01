@@ -68,7 +68,7 @@ const GLSL_COMMON = /* glsl */ `
   }
 `;
 
-export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
+export function createHero(canvas, { onReady, onEnterClick, onFrame, externalLoop = false } = {}) {
   const isPortraitInit = (window.innerWidth / Math.max(1, window.innerHeight)) < 0.85;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -127,7 +127,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     antialias: !CFG.portrait,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.01;
@@ -1425,10 +1425,8 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   let prevBaseZ = CFG.zStart;
   let stepAmp = 0;
 
-  function tick() {
-    requestAnimationFrame(tick);
-    const now = performance.now();
-    const dt = Math.min((now - prevNow) * 0.001, 0.05);
+  function renderFrame(now = performance.now()) {
+    const dt = Math.min(Math.max((now - prevNow) * 0.001, 0.001), 0.05);
     prevNow = now;
     if (!visible || !s1Uniforms.uTexA.value) return;
     elapsed += dt;
@@ -1471,10 +1469,12 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       s3Uniforms.uGlintInt.value = gi;
     }
 
-    // Silky continuous scroll tracking (zero discontinuous jumps or double-damping lag!)
+    // Responsive phase-locked scroll tracking (Lenis provides inertia — zero double-damping lag)
     const targetP = (rig.post || 0) > 0.002 ? 1.0 : rig.scroll;
-    smoothScroll += (targetP - smoothScroll) * (1 - Math.exp(-9.5 * dt));
-    smoothPost += ((rig.post || 0) - smoothPost) * (1 - Math.exp(-7.5 * dt));
+    smoothScroll += (targetP - smoothScroll) * (1 - Math.exp(-18.0 * dt));
+    if (Math.abs(targetP - smoothScroll) < 0.0002) smoothScroll = targetP;
+    smoothPost += ((rig.post || 0) - smoothPost) * (1 - Math.exp(-14.0 * dt));
+    if (Math.abs((rig.post || 0) - smoothPost) < 0.0002) smoothPost = rig.post || 0;
     const p = smoothScroll;
 
     const idleX = reduceMotion ? 0 : Math.sin(t * 0.32) * 0.048;
@@ -1563,12 +1563,20 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
       onFrame(p, smoothPost);
     }
   }
-  tick();
+
+  if (!externalLoop) {
+    const tick = () => {
+      requestAnimationFrame(tick);
+      renderFrame(performance.now());
+    };
+    tick();
+  }
 
   return {
     setTime,
     setScroll: (p) => (rig.scroll = THREE.MathUtils.clamp(p, 0, 1)),
     setPostScroll: (q) => (rig.post = THREE.MathUtils.clamp(q, 0, 1)),
+    render: renderFrame,
     rig,
   };
 }

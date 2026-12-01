@@ -21,7 +21,7 @@ function renderContent() {
   $('#destTrack').innerHTML =
     destinations.map((d, i) => `
       <article class="dcard" data-dest="${d.name}" tabindex="0">
-        <img src="${d.img}" alt="Luxury villas in ${d.name}" loading="lazy" />
+        <img src="${d.img}" alt="Luxury villas in ${d.name}" loading="lazy" decoding="async" />
         <span class="dcard__num">0${i + 1}</span>
         <span class="dcard__count">${d.villas}+ villas</span>
         <div class="dcard__body"><small>${d.country}</small><h3>${d.name}</h3><p>${d.blurb}</p></div>
@@ -33,7 +33,7 @@ function renderContent() {
   $('#villaGrid').innerHTML = villas.map((v) => `
     <article class="vcard" data-id="${v.id}" data-region="${v.region}">
       <div class="vcard__media">
-        <img src="${v.img}" alt="${v.name}, ${v.place}" loading="lazy" />
+        <img src="${v.img}" alt="${v.name}, ${v.place}" loading="lazy" decoding="async" />
         <span class="vcard__tag">${v.tag}</span>
         <button class="vcard__fav ${favs.includes(v.id) ? 'is-on' : ''}" aria-label="Save ${v.name}" data-fav="${v.id}">${icon('heart')}</button>
         <span class="vcard__area">${icon('area')}${v.area} m²</span>
@@ -107,17 +107,21 @@ function splitWords(el) {
    ========================================================= */
 let lenis;
 function initScroll() {
-  if (reduceMotion) return;
-  lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.92, smoothWheel: true });
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add((t) => lenis.raf(t * 1000));
+  if (!reduceMotion) {
+    lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1.0, smoothWheel: true });
+    lenis.on('scroll', ScrollTrigger.update);
+    lenis.stop();
+  }
+  gsap.ticker.add((t) => {
+    if (lenis) lenis.raf(t * 1000);
+    if (hero) hero.render(performance.now());
+  });
   gsap.ticker.lagSmoothing(0);
-  lenis.stop();
 }
 function scrollTo(target) {
   const el = typeof target === 'string' ? $(target) : target;
   if (!el) return;
-  if (lenis) lenis.scrollTo(el, { offset: -20, duration: 1.6 });
+  if (lenis) lenis.scrollTo(el, { offset: -20, duration: 1.4 });
   else el.scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -125,53 +129,85 @@ function scrollTo(target) {
    Hero (Three.js 3D Villa Walkthrough)
    ========================================================= */
 let hero = null;
+const heroDom = {
+  wrap: null, content: null, cue: null, shade: null, veil: null,
+  maxWalk: 1, vh: 1,
+  lastFade: -1, lastTy: NaN, lastCueHidden: null, lastShade: -1, lastVeil: -1,
+};
 
-function jumpToHeroProgress(targetP, duration = 3.8) {
-  const wrap = $('#heroJourney');
-  if (!wrap) return;
-  const maxScroll = Math.max(1, wrap.offsetHeight - window.innerHeight);
-  const y = wrap.offsetTop + targetP * maxScroll;
+function cacheHeroMetrics() {
+  heroDom.wrap = heroDom.wrap || $('#heroJourney');
+  heroDom.content = heroDom.content || $('#heroContent');
+  heroDom.cue = heroDom.cue || $('#scrollCue');
+  heroDom.shade = heroDom.shade || $('#heroShade');
+  heroDom.veil = heroDom.veil || $('#heroVeil');
+  heroDom.vh = Math.max(1, window.innerHeight);
+  heroDom.maxWalk = heroDom.wrap ? Math.max(1, heroDom.wrap.offsetHeight - heroDom.vh) : 1;
+}
+window.addEventListener('resize', cacheHeroMetrics, { passive: true });
+
+function jumpToHeroProgress(targetP, duration = 3.4) {
+  cacheHeroMetrics();
+  if (!heroDom.wrap) return;
+  const y = heroDom.wrap.offsetTop + targetP * heroDom.maxWalk;
   const cineEase = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
   if (lenis) lenis.scrollTo(y, { duration, easing: cineEase });
   else window.scrollTo({ top: y, behavior: 'smooth' });
 }
 
 function handleHeroFrame(p) {
-  const wrap = $('#heroJourney');
-  const maxWalk = wrap ? Math.max(1, wrap.offsetHeight - window.innerHeight) : 1;
-  const overPx = Math.max(0, window.scrollY - maxWalk);
+  if (!heroDom.wrap) cacheHeroMetrics();
+  const scrollY = lenis ? lenis.scroll : window.scrollY;
+  const overPx = Math.max(0, scrollY - heroDom.maxWalk);
   const inHoverPage = overPx > 45;
 
-  // 1. Fade & glide arrival editorial lockup cleanly as user steps toward the front doors
-  const content = $('#heroContent');
+  // 1. Fade & glide arrival editorial lockup cleanly (dirty-checked — zero redundant DOM writes)
+  const content = heroDom.content;
   if (content) {
     if (p > 0.003 || inHoverPage) {
       const fade = inHoverPage ? 0 : Math.max(0, 1 - p / 0.13);
-      content.style.opacity = fade;
-      content.style.transform = `translate3d(0, ${-p * 190}px, 0)`;
-      content.style.pointerEvents = fade > 0.15 ? 'auto' : 'none';
-    } else if (hero && hero.rig.intro > 0.95) {
+      const ty = Math.round(-p * 190 * 10) / 10;
+      if (Math.abs(fade - heroDom.lastFade) > 0.002) {
+        content.style.opacity = fade.toFixed(3);
+        content.style.pointerEvents = fade > 0.15 ? 'auto' : 'none';
+        heroDom.lastFade = fade;
+      }
+      if (ty !== heroDom.lastTy) {
+        content.style.transform = `translate3d(0, ${ty}px, 0)`;
+        heroDom.lastTy = ty;
+      }
+    } else if (hero && hero.rig.intro > 0.95 && heroDom.lastFade !== 1) {
       content.style.opacity = '1';
       content.style.transform = 'translate3d(0, 0, 0)';
       content.style.pointerEvents = 'auto';
+      heroDom.lastFade = 1;
+      heroDom.lastTy = 0;
     }
   }
 
   // 2. Fade minimalist scroll hairline as soon as scrolling starts
-  const cue = $('#scrollCue');
-  if (cue) {
-    cue.classList.toggle('is-hidden', p > 0.025 || inHoverPage || window.scrollY > 40);
+  const cueHidden = p > 0.025 || inHoverPage || scrollY > 40;
+  if (heroDom.cue && cueHidden !== heroDom.lastCueHidden) {
+    heroDom.cue.classList.toggle('is-hidden', cueHidden);
+    heroDom.lastCueHidden = cueHidden;
   }
 
-  // 3. Soften corner contrast scrim inside the villa; bring in atmospheric veil when page content hovers over Sea Terrace
+  // 3. Soften corner contrast scrim inside the villa; bring in atmospheric veil when page content hovers
   const shadeAmt = inHoverPage ? 0.14 : p < 0.14 ? 1 : Math.max(0.16, 1 - ((p - 0.14) / 0.22) * 0.84);
-  $('#heroShade')?.style.setProperty('--shade', shadeAmt.toFixed(3));
+  if (heroDom.shade && Math.abs(shadeAmt - heroDom.lastShade) > 0.003) {
+    heroDom.shade.style.opacity = shadeAmt.toFixed(3);
+    heroDom.lastShade = shadeAmt;
+  }
 
-  const veilAmt = Math.min(1, overPx / Math.max(1, window.innerHeight * 0.45));
-  $('#heroVeil')?.style.setProperty('--veil', veilAmt.toFixed(3));
+  const veilAmt = Math.min(1, overPx / (heroDom.vh * 0.45));
+  if (heroDom.veil && Math.abs(veilAmt - heroDom.lastVeil) > 0.003) {
+    heroDom.veil.style.opacity = veilAmt.toFixed(3);
+    heroDom.lastVeil = veilAmt;
+  }
 }
 
 async function initHero() {
+  cacheHeroMetrics();
   const canvas = $('#heroCanvas');
   const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
   if (!gl) {
@@ -183,6 +219,7 @@ async function initHero() {
     hero = createHero(canvas, {
       onReady: resolve,
       onFrame: handleHeroFrame,
+      externalLoop: true,
     });
   });
 }
@@ -265,25 +302,31 @@ async function runLoader() {
    Scroll animations
    ========================================================= */
 function initAnimations() {
-  // 1. Register pinned horizontal #destinations FIRST (plumb vertical lines — zero card skew distortion)
+  // 1. Register pinned horizontal #destinations FIRST (plumb vertical lines — anticipatePin prevents pin sticking)
   ScrollTrigger.matchMedia({
     '(min-width: 821px)': () => {
       const track = $('#destTrack');
-      const dist = () => track.scrollWidth - window.innerWidth;
+      const idxEl = $('#destIndex');
+      const barEl = $('#destBar');
+      let lastIdx = -1;
+      const dist = () => Math.max(0, track.scrollWidth - window.innerWidth);
       const tween = gsap.to(track, {
-        x: () => -dist(), ease: 'none',
+        x: () => -dist(), ease: 'none', force3D: true,
         scrollTrigger: {
           trigger: '#destinations', pin: '.dest__pin', start: 'top top', end: () => '+=' + dist(),
-          scrub: 0.8, invalidateOnRefresh: true, refreshPriority: 1,
+          scrub: true, anticipatePin: 1, fastScrollEnd: true, invalidateOnRefresh: true, refreshPriority: 1,
           onUpdate: (s) => {
             const i = Math.min(destinations.length, Math.floor(s.progress * destinations.length) + 1);
-            $('#destIndex').textContent = String(i).padStart(2, '0');
-            gsap.set('#destBar', { scaleX: 0.16 + s.progress * 0.84 });
+            if (i !== lastIdx && idxEl) {
+              idxEl.textContent = String(i).padStart(2, '0');
+              lastIdx = i;
+            }
+            if (barEl) barEl.style.transform = `scaleX(${(0.16 + s.progress * 0.84).toFixed(4)})`;
           },
         },
       });
       $$('.dcard img').forEach((img) => {
-        gsap.fromTo(img, { xPercent: -5 }, { xPercent: 5, ease: 'none', scrollTrigger: { trigger: img.parentElement, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } });
+        gsap.fromTo(img, { xPercent: -5 }, { xPercent: 5, ease: 'none', force3D: true, scrollTrigger: { trigger: img.parentElement, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } });
       });
     },
   });
@@ -314,7 +357,7 @@ function initAnimations() {
         opacity: 1,
         stagger: 0.06,
         ease: 'none',
-        scrollTrigger: { trigger: introStmt, start: 'top 86%', end: 'bottom 52%', scrub: 0.5 },
+        scrollTrigger: { trigger: introStmt, start: 'top 86%', end: 'bottom 52%', scrub: true },
       }
     );
   }
@@ -323,7 +366,7 @@ function initAnimations() {
   $$('.split').forEach((el) => {
     splitWords(el);
     gsap.from(el.querySelectorAll('.sl > span'), {
-      yPercent: 106, duration: 1.25, ease: 'expo.out', stagger: 0.035,
+      yPercent: 106, duration: 1.15, ease: 'expo.out', stagger: 0.032, force3D: true,
       scrollTrigger: { trigger: el, start: 'top 92%', once: true },
     });
   });
@@ -332,20 +375,20 @@ function initAnimations() {
   ScrollTrigger.batch('.reveal', {
     start: 'top 94%',
     once: true,
-    onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 1.1, ease: 'expo.out', stagger: 0.08, overwrite: true }),
-    onEnterBack: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.8, ease: 'expo.out', stagger: 0.05, overwrite: true }),
+    onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 1.0, ease: 'expo.out', stagger: 0.07, force3D: true, overwrite: true }),
+    onEnterBack: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.75, ease: 'expo.out', stagger: 0.05, force3D: true, overwrite: true }),
   });
 
   // curtain image reveals
   $$('.img-reveal').forEach((el) => {
-    gsap.fromTo(el, { '--curtain': 1 }, { '--curtain': 0, duration: 1.35, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
+    gsap.fromTo(el, { '--curtain': 1 }, { '--curtain': 0, duration: 1.25, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
   });
 
   // parallax images
   $$('[data-speed]').forEach((img) => {
     const speed = parseFloat(img.dataset.speed);
     gsap.fromTo(img, { yPercent: -speed * 50 }, {
-      yPercent: speed * 50, ease: 'none',
+      yPercent: speed * 50, ease: 'none', force3D: true,
       scrollTrigger: { trigger: img.parentElement, start: 'top bottom', end: 'bottom top', scrub: true },
     });
   });
@@ -354,7 +397,7 @@ function initAnimations() {
   $$('[data-count]').forEach((el) => {
     const o = { v: 0 };
     gsap.to(o, {
-      v: +el.dataset.count, duration: 2.4, ease: 'power3.out',
+      v: +el.dataset.count, duration: 2.2, ease: 'power3.out',
       scrollTrigger: { trigger: el, start: 'top 92%', once: true },
       onUpdate: () => (el.textContent = Math.round(o.v)),
     });
@@ -365,28 +408,35 @@ function initAnimations() {
   ScrollTrigger.batch('.vcard', {
     start: 'top 98%',
     once: true,
-    onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 1.0, ease: 'expo.out', stagger: 0.08, overwrite: true }),
-    onEnterBack: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.8, ease: 'expo.out', stagger: 0.05, overwrite: true }),
+    onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.95, ease: 'expo.out', stagger: 0.07, force3D: true, overwrite: true }),
+    onEnterBack: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.75, ease: 'expo.out', stagger: 0.05, force3D: true, overwrite: true }),
   });
 
-  // cinematic framed window (crisp 2px architectural gallery aperture over Sea Terrace)
+  // cinematic framed window (100% GPU-composited scale/opacity — zero clip-path repainting!)
   const frame = $('.cine__frame');
+  const frameImg = frame?.querySelector('img');
   const text = $('.cine__text');
-  ScrollTrigger.create({
-    trigger: '#cine', start: 'top top', end: 'bottom bottom', scrub: true,
-    onUpdate: ({ progress: p }) => {
-      const k = gsap.parseEase('power2.inOut')(Math.min(p / 0.6, 1));
-      frame.style.setProperty('--ci', `${24 - 14 * k}%`);
-      frame.style.setProperty('--cx', `${28 - 21 * k}%`);
-      frame.style.setProperty('--cr', `2px`);
-      frame.style.setProperty('--cs', 1.24 - 0.20 * k);
-      frame.style.setProperty('--co', 0.22 + 0.26 * k);
-      text.style.setProperty('--ct', Math.max(0, Math.min((p - 0.42) / 0.3, 1)));
-    },
-  });
+  const easeCine = gsap.parseEase('power2.inOut');
+  if (frame && text) {
+    ScrollTrigger.create({
+      trigger: '#cine', start: 'top top', end: 'bottom bottom', scrub: true,
+      onUpdate: ({ progress: p }) => {
+        const k = easeCine(Math.min(p / 0.6, 1));
+        const frameScale = 0.62 + 0.34 * k;
+        frame.style.transform = `scale3d(${frameScale.toFixed(4)}, ${frameScale.toFixed(4)}, 1)`;
+        if (frameImg) {
+          const imgScale = 1.22 - 0.18 * k;
+          frameImg.style.transform = `scale3d(${imgScale.toFixed(4)}, ${imgScale.toFixed(4)}, 1)`;
+        }
+        const ct = Math.max(0, Math.min((p - 0.40) / 0.30, 1));
+        text.style.opacity = ct.toFixed(3);
+        text.style.transform = `translate3d(0, ${((1 - ct) * 32).toFixed(1)}px, 0)`;
+      },
+    });
+  }
 
   // progress bar
-  gsap.to('#progress', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
+  gsap.to('#progress', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true } });
 }
 
 /* =========================================================
