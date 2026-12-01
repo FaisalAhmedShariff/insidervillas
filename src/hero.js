@@ -646,13 +646,6 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   const leftDoorPivot = makeBespokeBronzeDoor(-1);
   const rightDoorPivot = makeBespokeBronzeDoor(1);
 
-  const doorHitMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(leafW * 2.2, leafH * 1.05),
-    new THREE.MeshBasicMaterial({ visible: false })
-  );
-  doorHitMesh.position.set(doorM, doorMidY, 0.08);
-  stage1Group.add(doorHitMesh);
-
   /* ==================================================================
      WORLD-SPACE SOLID 3D ARCHITECTURAL ENTRANCE HALLWAY (z = 0 -> -7.2m)
      100% opaque Venetian-plaster gallery walls, coffered cove ceiling,
@@ -1253,41 +1246,21 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
   scene.add(motes);
 
   /* ==================================================================
-     Pointer Interaction & Seamless Mood Relighting
+     Subtle Camera Parallax & Seamless Mood Relighting
      ================================================================== */
   const rig = { intro: reduceMotion ? 1 : 0, scroll: 0, post: 0 };
   let smoothScroll = 0;
   let smoothPost = 0;
   const mouse = new THREE.Vector2(0, 0);
   const mouseLerp = new THREE.Vector2(0, 0);
-  const raycaster = new THREE.Raycaster();
-  let doorHovered = false;
-  let doorHoverAmt = 0;
 
   window.addEventListener(
     'pointermove',
     (e) => {
       mouse.set((e.clientX / window.innerWidth) * 2 - 1, -((e.clientY / window.innerHeight) * 2 - 1));
-      if (smoothScroll < 0.14 && smoothPost < 0.01) {
-        raycaster.setFromCamera(mouse, camera);
-        const hit = raycaster.intersectObject(doorHitMesh, false).length > 0;
-        if (hit !== doorHovered) {
-          doorHovered = hit;
-          canvas.style.cursor = hit ? 'pointer' : '';
-        }
-      } else if (doorHovered) {
-        doorHovered = false;
-        canvas.style.cursor = '';
-      }
     },
     { passive: true }
   );
-
-  canvas.addEventListener('click', () => {
-    if (doorHovered && smoothScroll < 0.14 && onEnterClick) {
-      onEnterClick();
-    }
-  });
 
   let currentKey = 'golden';
   let targetKey = 'golden';
@@ -1515,9 +1488,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     sliderGlassUniforms.uMouse.value.copy(mouseLerp);
 
     // 1. Swing 3D Oiled-Bronze Double Doors fully open ahead of arrival (p = 0.02 -> 0.22, well before threshold at p = 0.28)
-    doorHoverAmt += ((doorHovered ? 1 : 0) - doorHoverAmt) * (1 - Math.exp(-7.0 * dt));
-    const scrollDoorOpen = easeInOut(THREE.MathUtils.clamp((p - 0.02) / 0.20, 0, 1));
-    const doorOpen = Math.max(scrollDoorOpen, doorHoverAmt * 0.20);
+    const doorOpen = easeInOut(THREE.MathUtils.clamp((p - 0.02) / 0.20, 0, 1));
     const maxAngle = Math.PI * 0.49;
     leftDoorPivot.rotation.y = doorOpen * maxAngle;
     rightDoorPivot.rotation.y = -doorOpen * maxAngle;
@@ -1589,7 +1560,7 @@ export function createHero(canvas, { onReady, onEnterClick, onFrame } = {}) {
     renderer.render(scene, camera);
 
     if (onFrame) {
-      onFrame(p, doorHovered, smoothPost);
+      onFrame(p, smoothPost);
     }
   }
   tick();

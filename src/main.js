@@ -20,7 +20,7 @@ function renderContent() {
   // destinations
   $('#destTrack').innerHTML =
     destinations.map((d, i) => `
-      <article class="dcard" data-cursor="Explore" data-dest="${d.name}" tabindex="0">
+      <article class="dcard" data-dest="${d.name}" tabindex="0">
         <img src="${d.img}" alt="Luxury villas in ${d.name}" loading="lazy" />
         <span class="dcard__num">0${i + 1}</span>
         <span class="dcard__count">${d.villas}+ villas</span>
@@ -31,19 +31,19 @@ function renderContent() {
   // villas
   const favs = getFavs();
   $('#villaGrid').innerHTML = villas.map((v) => `
-    <article class="vcard" data-id="${v.id}" data-region="${v.region}" data-cursor="View">
+    <article class="vcard" data-id="${v.id}" data-region="${v.region}">
       <div class="vcard__media">
         <img src="${v.img}" alt="${v.name}, ${v.place}" loading="lazy" />
         <span class="vcard__tag">${v.tag}</span>
         <button class="vcard__fav ${favs.includes(v.id) ? 'is-on' : ''}" aria-label="Save ${v.name}" data-fav="${v.id}">${icon('heart')}</button>
         <span class="vcard__area">${icon('area')}${v.area} m²</span>
-        <span class="vcard__view">Quick view →</span>
+        <span class="vcard__view">View residence →</span>
       </div>
       <div class="vcard__body">
         <p class="vcard__place">${icon('pin')}${v.place}</p>
         <h3 class="vcard__name">${v.name}</h3>
         <div class="vcard__specs"><span>${icon('users')}${v.guests}</span><span>${icon('bed')}${v.beds}</span><span>${icon('bath')}${v.baths}</span></div>
-        <div class="vcard__price"><small>${v.price ? 'From' : 'Price'}</small><b>${v.price ? fmt(v.price) + '<span>/ 7 nights</span>' : 'Upon request'}</b></div>
+        <div class="vcard__price"><small>${v.price ? 'From' : 'Tariff'}</small><b>${v.price ? fmt(v.price) + '<span>/ 7 nights</span>' : 'Upon request'}</b></div>
       </div>
     </article>`).join('');
 
@@ -57,23 +57,23 @@ function renderContent() {
   const imgs = ['concierge', 'concierge-2', 'concierge-3', 'experience', 'stroll', 'concierge-1', 'mallorca-bay', 'dsc8310'];
   $('#services').innerHTML = services.map((s, i) => `
     <li class="service reveal" data-img="images/${imgs[i]}.webp"><b>0${i + 1}</b><div><h3>${s.t}</h3><p>${s.d}</p></div>${icon('arrow')}</li>`).join('') +
-    `<li class="services__more reveal">…and many more, just ask.</li>`;
+    `<li class="services__more reveal">Bespoke requests arranged upon enquiry.</li>`;
 
   // tiers
   $('#tiers').innerHTML = tiers.map((t) => `
     <article class="tier reveal ${t.featured ? 'tier--featured' : ''}">
-      ${t.featured ? '<span class="tier__badge">Most complete</span>' : ''}
+      ${t.featured ? '<span class="tier__badge">Recommended</span>' : ''}
       <p class="tier__name">${t.name}</p>
       <div class="tier__price"><sup>€</sup>${t.price.toLocaleString('en-US')}<small> ${t.per || ''}</small></div>
       <p class="tier__desc">${t.desc}</p>
       <ul>${t.items.map((i) => `<li>${icon('check')}${i}</li>`).join('')}</ul>
-      <button class="btn ${t.featured ? 'btn--gold' : ''}" data-open="enquiry" data-subject="${t.name}"><span>Choose plan</span>${icon('arrow')}</button>
+      <button class="btn ${t.featured ? 'btn--gold' : ''}" data-open="enquiry" data-subject="${t.name}"><span>Enquire</span>${icon('arrow')}</button>
     </article>`).join('');
 
-  // reviews
+  // reviews (clean typographic prose — zero per-word blur jitter)
   $('#reviewSlides').innerHTML = testimonials.map((t, i) => `
     <figure class="review ${i === 0 ? 'is-active' : ''}">
-      <blockquote>${t.q.split(' ').map((w) => `<span class="w">${w}</span>`).join(' ')}</blockquote>
+      <blockquote>${t.q}</blockquote>
       <footer><i></i><b>${t.a}</b><span>${t.m}</span></footer>
     </figure>`).join('');
   $('#revDots').innerHTML = testimonials.map((_, i) => `<button aria-label="Review ${i + 1}" class="${i === 0 ? 'is-active' : ''}"><i></i></button>`).join('');
@@ -136,7 +136,7 @@ function jumpToHeroProgress(targetP, duration = 3.8) {
   else window.scrollTo({ top: y, behavior: 'smooth' });
 }
 
-function handleHeroFrame(p, doorHovered) {
+function handleHeroFrame(p) {
   const wrap = $('#heroJourney');
   const maxWalk = wrap ? Math.max(1, wrap.offsetHeight - window.innerHeight) : 1;
   const overPx = Math.max(0, window.scrollY - maxWalk);
@@ -159,29 +159,16 @@ function handleHeroFrame(p, doorHovered) {
 
   // 2. Fade minimalist scroll hairline as soon as scrolling starts
   const cue = $('#scrollCue');
-  if (cue && hero && hero.rig.intro > 0.95) {
-    cue.classList.toggle('is-hidden', p > 0.025 || inHoverPage);
+  if (cue) {
+    cue.classList.toggle('is-hidden', p > 0.025 || inHoverPage || window.scrollY > 40);
   }
 
-  // 3. Soften corner contrast scrim inside the villa; bring in subtle radial veil when page content hovers over Sea Terrace
+  // 3. Soften corner contrast scrim inside the villa; bring in atmospheric veil when page content hovers over Sea Terrace
   const shadeAmt = inHoverPage ? 0.14 : p < 0.14 ? 1 : Math.max(0.16, 1 - ((p - 0.14) / 0.22) * 0.84);
   $('#heroShade')?.style.setProperty('--shade', shadeAmt.toFixed(3));
 
-  const veilAmt = Math.min(1, overPx / Math.max(1, window.innerHeight * 0.55));
+  const veilAmt = Math.min(1, overPx / Math.max(1, window.innerHeight * 0.45));
   $('#heroVeil')?.style.setProperty('--veil', veilAmt.toFixed(3));
-
-  // 4. Subtle magnetic cursor cue ("Enter") when hovering the actual 3D bronze double doors
-  const cursor = $('#cursor');
-  const label = $('#cursorLabel');
-  if (cursor && label) {
-    if (doorHovered && p < 0.12 && !inHoverPage) {
-      cursor.classList.add('is-view');
-      label.textContent = 'Enter';
-    } else if (label.textContent === 'Enter') {
-      cursor.classList.remove('is-view');
-      label.textContent = '';
-    }
-  }
 }
 
 async function initHero() {
@@ -195,7 +182,6 @@ async function initHero() {
   return new Promise((resolve) => {
     hero = createHero(canvas, {
       onReady: resolve,
-      onEnterClick: () => jumpToHeroProgress(1.0, 3.8),
       onFrame: handleHeroFrame,
     });
   });
@@ -203,11 +189,11 @@ async function initHero() {
 
 function heroIntro() {
   const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
-  if (hero) tl.to(hero.rig, { intro: 1, duration: reduceMotion ? 0 : 2.5, ease: 'power3.inOut' }, 0);
-  tl.to('.hero__title .word', { y: 0, duration: 1.4, stagger: 0.07 }, 0.5)
-    .to('[data-hero-fade]', { opacity: 1, y: 0, duration: 1.2, stagger: 0.085 }, 0.95)
-    .to('.nav', { opacity: 1, y: 0, duration: 1.05 }, 0.8)
-    .add(() => $('#anna').classList.add('is-ready'), 1.9);
+  if (hero) tl.to(hero.rig, { intro: 1, duration: reduceMotion ? 0 : 2.3, ease: 'power3.inOut' }, 0);
+  tl.to('.hero__title .word', { y: 0, duration: 1.35, stagger: 0.065 }, 0.35)
+    .to('[data-hero-fade]', { opacity: 1, y: 0, duration: 1.15, stagger: 0.08 }, 0.75)
+    .to('.nav', { opacity: 1, y: 0, duration: 1.0 }, 0.6)
+    .add(() => $('#anna').classList.add('is-ready'), 1.6);
 
   // 1. Scrub the 3D walkthrough from Courtyard (0%) -> Front Doors -> Entrance Hallway -> Great Salon -> Sea Terrace (100%)
   ScrollTrigger.create({
@@ -250,41 +236,39 @@ function initTimeOfDay() {
 }
 
 /* =========================================================
-   Preloader
+   Preloader (Brisk Executive Reveal)
    ========================================================= */
 async function runLoader() {
   const counter = { v: 0 };
   const heroReady = initHero();
-  const fake = gsap.to(counter, {
-    v: 92, duration: 1.6, ease: 'power2.out',
+  const barTween = gsap.to(counter, {
+    v: 90, duration: 0.55, ease: 'power2.out',
     onUpdate: () => { $('#loaderCount').textContent = Math.round(counter.v); gsap.set('#loaderBar', { scaleX: counter.v / 100 }); },
   });
-  await Promise.all([heroReady, fake.then ? fake.then() : null, document.fonts ? document.fonts.ready : null]);
-  await gsap.to(counter, { v: 100, duration: 0.35, onUpdate: () => { $('#loaderCount').textContent = Math.round(counter.v); gsap.set('#loaderBar', { scaleX: counter.v / 100 }); } });
+  await Promise.all([heroReady, barTween.then ? barTween.then() : null]);
+  await gsap.to(counter, { v: 100, duration: 0.2, onUpdate: () => { $('#loaderCount').textContent = Math.round(counter.v); gsap.set('#loaderBar', { scaleX: counter.v / 100 }); } });
 
-  gsap.set('.nav', { opacity: 0, y: -20 });
+  gsap.set('.nav', { opacity: 0, y: -16 });
   const tl = gsap.timeline();
-  tl.to('.loader__inner', { opacity: 0, y: -30, duration: 0.55, ease: 'power3.in' })
-    .to('.loader', { clipPath: 'inset(0 0 100% 0)', duration: 1.0, ease: 'expo.inOut' }, '-=0.1')
+  tl.to('.loader__inner', { opacity: 0, y: -20, duration: 0.35, ease: 'power2.in' })
+    .to('.loader', { opacity: 0, duration: 0.65, ease: 'power2.inOut' }, '-=0.05')
     .add(() => {
       document.body.classList.remove('is-loading');
       $('#loader').remove();
       lenis && lenis.start();
       ScrollTrigger.refresh();
     })
-    .add(heroIntro, '-=0.85');
+    .add(heroIntro, '-=0.55');
 }
 
 /* =========================================================
    Scroll animations
    ========================================================= */
 function initAnimations() {
-  // 1. Register pinned horizontal #destinations FIRST (so pin-spacer height exists before downstream triggers measure positions)
+  // 1. Register pinned horizontal #destinations FIRST (plumb vertical lines — zero card skew distortion)
   ScrollTrigger.matchMedia({
     '(min-width: 821px)': () => {
       const track = $('#destTrack');
-      const cards = $$('.dcard', track);
-      const skewQuick = cards.map((c) => gsap.quickTo(c, 'skewX', { duration: 0.45, ease: 'power3.out' }));
       const dist = () => track.scrollWidth - window.innerWidth;
       const tween = gsap.to(track, {
         x: () => -dist(), ease: 'none',
@@ -295,13 +279,11 @@ function initAnimations() {
             const i = Math.min(destinations.length, Math.floor(s.progress * destinations.length) + 1);
             $('#destIndex').textContent = String(i).padStart(2, '0');
             gsap.set('#destBar', { scaleX: 0.16 + s.progress * 0.84 });
-            const sk = gsap.utils.clamp(-1.6, 1.6, -s.getVelocity() / 900);
-            skewQuick.forEach((fn) => fn(sk));
           },
         },
       });
       $$('.dcard img').forEach((img) => {
-        gsap.fromTo(img, { xPercent: -6 }, { xPercent: 6, ease: 'none', scrollTrigger: { trigger: img.parentElement, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } });
+        gsap.fromTo(img, { xPercent: -5 }, { xPercent: 5, ease: 'none', scrollTrigger: { trigger: img.parentElement, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } });
       });
     },
   });
@@ -387,9 +369,6 @@ function initAnimations() {
     onEnterBack: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.8, ease: 'expo.out', stagger: 0.05, overwrite: true }),
   });
 
-  // badge rotation boost on scroll
-  gsap.to('.badge-rot', { rotate: 180, ease: 'none', scrollTrigger: { trigger: '#experience', start: 'top bottom', end: 'bottom top', scrub: true } });
-
   // cinematic framed window (crisp 2px architectural gallery aperture over Sea Terrace)
   const frame = $('.cine__frame');
   const text = $('.cine__text');
@@ -472,45 +451,7 @@ function closeMenu() {
 }
 
 /* =========================================================
-   Cursor + magnetic + composed architectural hover
-   ========================================================= */
-function initPointer() {
-  if (window.matchMedia('(hover: none)').matches) return;
-  const cursor = $('#cursor');
-  const label = $('#cursorLabel');
-  const xTo = gsap.quickTo(cursor, 'x', { duration: 0.3, ease: 'power3' });
-  const yTo = gsap.quickTo(cursor, 'y', { duration: 0.3, ease: 'power3' });
-  window.addEventListener('pointermove', (e) => { xTo(e.clientX); yTo(e.clientY); });
-
-  document.addEventListener('pointerover', (e) => {
-    const view = e.target.closest('[data-cursor]');
-    const hov = e.target.closest('a, button, .mq, input, textarea');
-    cursor.classList.toggle('is-view', !!view && !hov);
-    cursor.classList.toggle('is-hover', !!hov);
-    if (view) label.textContent = view.dataset.cursor;
-  });
-
-  $$('.magnetic').forEach((el) => {
-    el.addEventListener('pointermove', (e) => {
-      const r = el.getBoundingClientRect();
-      gsap.to(el, { x: (e.clientX - r.left - r.width / 2) * 0.16, y: (e.clientY - r.top - r.height / 2) * 0.22, duration: 0.5, ease: 'power3.out' });
-    });
-    el.addEventListener('pointerleave', () => gsap.to(el, { x: 0, y: 0, duration: 0.65, ease: 'expo.out' }));
-  });
-
-  $$('.vcard').forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      const r = card.getBoundingClientRect();
-      const px = (e.clientX - r.left) / r.width - 0.5;
-      const py = (e.clientY - r.top) / r.height - 0.5;
-      gsap.to(card, { rotateY: px * 2.2, rotateX: -py * 2.2, transformPerspective: 1100, duration: 0.55, ease: 'power3.out' });
-    });
-    card.addEventListener('pointerleave', () => gsap.to(card, { rotateY: 0, rotateX: 0, duration: 0.75, ease: 'expo.out' }));
-  });
-}
-
-/* =========================================================
-   Villas: favourites, filter, quick view
+   Villas: shortlist, filter, residence dossier
    ========================================================= */
 const FAV_KEY = 'iv-favs';
 function getFavs() { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch { return []; } }
@@ -521,7 +462,7 @@ function filterVillas(filter) {
   const favs = getFavs();
   const cards = $$('.vcard');
   gsap.to(cards, {
-    opacity: 0, y: 20, duration: 0.3, stagger: 0.03,
+    opacity: 0, y: 16, duration: 0.25, stagger: 0.025,
     onComplete: () => {
       let shown = 0;
       cards.forEach((c) => {
@@ -530,8 +471,8 @@ function filterVillas(filter) {
         if (ok) shown++;
       });
       $('.villa-grid .empty')?.remove();
-      if (!shown) $('#villaGrid').insertAdjacentHTML('beforeend', `<p class="empty">${filter === 'fav' ? 'Tap the heart on any villa to save it here.' : 'More villas in this region coming soon. Ask our team!'}</p>`);
-      gsap.fromTo(cards.filter((c) => !c.classList.contains('is-hidden')), { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.8, ease: 'expo.out', stagger: 0.07 });
+      if (!shown) $('#villaGrid').insertAdjacentHTML('beforeend', `<p class="empty">${filter === 'fav' ? 'Select the bookmark icon on any residence to save it to your private shortlist.' : 'Additional estates in this region are shared privately upon enquiry.'}</p>`);
+      gsap.fromTo(cards.filter((c) => !c.classList.contains('is-hidden')), { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.7, ease: 'expo.out', stagger: 0.06 });
       ScrollTrigger.refresh();
     },
   });
@@ -552,7 +493,7 @@ function initVillas() {
       f = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
       fav.classList.toggle('is-on', f.includes(id));
       setFavs(f);
-      toast(f.includes(id) ? 'Saved to your shortlist ♥' : 'Removed from shortlist');
+      toast(f.includes(id) ? 'Added to your private shortlist' : 'Removed from shortlist');
       return;
     }
     const card = e.target.closest('.vcard');
@@ -564,8 +505,8 @@ function initVillas() {
     if (!d) return;
     const has = villas.some((v) => v.region === d.dataset.dest);
     scrollTo('#villas');
-    setTimeout(() => filterVillas(has ? d.dataset.dest : 'all'), 900);
-    if (!has) toast(`Our ${d.dataset.dest} collection is shared on request. Ask Anna!`);
+    setTimeout(() => filterVillas(has ? d.dataset.dest : 'all'), 850);
+    if (!has) toast(`Our private ${d.dataset.dest} portfolio is shared upon request.`);
   });
 }
 
@@ -585,7 +526,7 @@ function openVilla(id) {
         <div>${icon('bath')}<b>${v.baths}</b>Baths</div>
         <div>${icon('area')}<b>${v.area}</b>m²</div>
       </div>
-      <div class="qv__price"><span class="vcard__price"><small>${v.price ? 'From / 7 nights' : 'Price'}</small></span><b>${v.price ? fmt(v.price) : 'Upon request'}</b></div>
+      <div class="qv__price"><span class="vcard__price"><small>${v.price ? 'From / 7 nights' : 'Tariff'}</small></span><b>${v.price ? fmt(v.price) : 'Upon request'}</b></div>
       <div class="qv__actions">
         <button class="btn btn--gold" data-open="enquiry" data-subject="${v.name}"><span>Request availability</span>${icon('arrow')}</button>
         <button class="round-btn vcard__fav ${getFavs().includes(v.id) ? 'is-on' : ''}" style="position:static;background:rgba(244,239,230,.06)" data-qvfav="${v.id}" aria-label="Save">${icon('heart')}</button>
@@ -610,7 +551,7 @@ function openModal(id) {
   m.classList.add('is-open');
   m.setAttribute('aria-hidden', 'false');
   lenis && lenis.stop();
-  setTimeout(() => m.querySelector('input, button.modal__close')?.focus(), 300);
+  setTimeout(() => m.querySelector('input, button.modal__close')?.focus(), 250);
 }
 function closeModal(m) {
   m.classList.remove('is-open');
@@ -626,7 +567,7 @@ function initModals() {
       e.preventDefault();
       const subj = opener.dataset.subject;
       $('#enqTitle').innerHTML = subj ? `Enquire: <em>${subj}</em>` : 'Plan your stay';
-      if (subj) $('#eMsg').value = `I'm interested in ${subj}. `;
+      if (subj) $('#eMsg').value = `I would like to enquire regarding ${subj}. `;
       const form = $('#enquiryForm');
       form.classList.remove('is-sent');
       openModal(opener.dataset.open);
@@ -637,7 +578,6 @@ function initModals() {
     if (e.key === 'Escape') {
       $$('.modal.is-open').forEach(closeModal);
       closeMenu();
-      $$('.dd.is-open').forEach((d) => d.classList.remove('is-open'));
     }
   });
 
@@ -655,7 +595,8 @@ function initModals() {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!validate(form)) {
-        gsap.fromTo(form, { x: -8 }, { x: 0, duration: 0.6, ease: 'elastic.out(1, 0.3)' });
+        const firstErr = form.querySelector('.field.is-error input, .field.is-error textarea');
+        firstErr?.focus();
         return;
       }
       form.classList.add('is-sent');
@@ -671,9 +612,9 @@ function initModals() {
   $('#newsForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = $('#newsEmail').value;
-    if (!/^\S+@\S+\.\S+$/.test(v)) return toast('Please enter a valid email');
+    if (!/^\S+@\S+\.\S+$/.test(v)) return toast('Please enter a valid email address');
     e.target.reset();
-    toast('Welcome to Insider Villas ✦ Check your inbox');
+    toast('Thank you — you are subscribed to Private Dispatches');
   });
 }
 
@@ -684,12 +625,12 @@ function initConcierge() {
   const img = $('#concImg');
   $$('.service[data-img]').forEach((s) => s.addEventListener('pointerenter', () => {
     if (img.getAttribute('src') === s.dataset.img) return;
-    gsap.to(img, { opacity: 0, scale: 1.04, duration: 0.25, onComplete: () => { img.src = s.dataset.img; gsap.to(img, { opacity: 1, scale: 1, duration: 0.6 }); } });
+    gsap.to(img, { opacity: 0, scale: 1.03, duration: 0.25, onComplete: () => { img.src = s.dataset.img; gsap.to(img, { opacity: 1, scale: 1, duration: 0.55 }); } });
   }));
 }
 
 /* =========================================================
-   Reviews slider
+   Reviews slider (Composed Editorial Cross-Fade)
    ========================================================= */
 function initReviews() {
   const slides = $$('.review');
@@ -697,14 +638,13 @@ function initReviews() {
   let i = 0, timer;
   const show = (n) => {
     const prev = slides[i];
-    i = (n + slides.length) % slides.length;
-    gsap.to(prev.querySelectorAll('.w'), { opacity: 0, y: -10, filter: 'blur(6px)', duration: 0.4, stagger: 0.005, onComplete: () => prev.classList.remove('is-active') });
+    const nextIdx = (n + slides.length) % slides.length;
+    if (nextIdx === i) return;
+    i = nextIdx;
+    gsap.to(prev, { opacity: 0, y: -8, duration: 0.38, ease: 'power2.inOut', onComplete: () => prev.classList.remove('is-active') });
     const cur = slides[i];
-    setTimeout(() => {
-      cur.classList.add('is-active');
-      gsap.fromTo(cur.querySelectorAll('.w'), { opacity: 0, y: 18, filter: 'blur(6px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.8, ease: 'power3.out', stagger: 0.018 });
-      gsap.fromTo(cur.querySelector('footer'), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.8, delay: 0.4 });
-    }, 420);
+    cur.classList.add('is-active');
+    gsap.fromTo(cur, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.65, delay: 0.18, ease: 'power2.out' });
     dots.forEach((d, k) => { d.classList.remove('is-active'); void d.offsetWidth; d.classList.toggle('is-active', k === i); });
     clearTimeout(timer);
     timer = setTimeout(() => show(i + 1), 7000);
@@ -713,29 +653,29 @@ function initReviews() {
   $('#revPrev').addEventListener('click', () => show(i - 1));
   dots.forEach((d, k) => d.addEventListener('click', () => show(k)));
   ScrollTrigger.create({
-    trigger: '#reviews', start: 'top 70%', once: true,
+    trigger: '#reviews', start: 'top 75%', once: true,
     onEnter: () => {
-      gsap.fromTo(slides[0].querySelectorAll('.w'), { opacity: 0, y: 18, filter: 'blur(6px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.8, ease: 'power3.out', stagger: 0.018 });
+      gsap.fromTo(slides[0], { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' });
       timer = setTimeout(() => show(1), 7000);
     },
   });
 }
 
 /* =========================================================
-   Ask Anna
+   Private Concierge Desk
    ========================================================= */
 function initAnna() {
   const root = $('#anna'), body = $('#annaBody');
-  const toggle = (open) => { root.classList.toggle('is-open', open); $('#annaPanel').setAttribute('aria-hidden', !open); if (open) setTimeout(() => $('#annaInput').focus(), 300); };
+  const toggle = (open) => { root.classList.toggle('is-open', open); $('#annaPanel').setAttribute('aria-hidden', !open); if (open) setTimeout(() => $('#annaInput').focus(), 250); };
   $('#annaFab').addEventListener('click', () => toggle(!root.classList.contains('is-open')));
   $('#annaClose').addEventListener('click', () => toggle(false));
   const replies = [
-    [/villa|stay|house|book/i, 'Lovely! Share your dates, group size and rough weekly budget, and I’ll send a shortlist of personally vetted villas within 24h — or tap Plan my stay anytime.'],
-    [/yacht|boat|sail|charter/i, 'We charter yachts, speedboats and catamarans across the Med, Indian Ocean and Caribbean. Boat concierge starts at €349. Shall I open an enquiry for you?'],
-    [/chef|food|dinner|restaurant|table/i, 'Our private chefs include some of the world’s top culinary talent, and we can secure the hardest tables on the island. The Plus Concierge (€849) includes priority reservations.'],
-    [/jet|heli|fly|flight/i, 'Private jet & helicopter coordination is part of our €849 travel planning service, aligned with your villa and transfers.'],
-    [/human|call|phone|speak|person/i, 'Of course! Call us on +34 605 92 58 87 or email villas@insidervillas.com. A real person always answers.'],
-    [/price|cost|budget|€/i, 'Villas range from about €4,000 to €300,000 per week. Booking through us is free, and concierge packages start at €349.'],
+    [/villa|stay|house|book|shortlist/i, 'Certainly. Share your preferred dates, guest count, and approximate weekly budget, and our Palma advisors will prepare a tailored shortlist within 24 hours.'],
+    [/yacht|boat|sail|charter/i, 'We arrange crewed motor yachts, sailing yachts, and day tenders across the Balearics, Adriatic, Indian Ocean, and Caribbean. May we open a charter enquiry for you?'],
+    [/chef|food|dinner|restaurant|table/i, 'Our culinary network includes private Michelin-pedigree chefs as well as priority reservations at the island’s most sought-after tables.'],
+    [/jet|heli|fly|flight/i, 'Private aviation and helicopter transfers are coordinated directly alongside your estate arrival and ground logistics.'],
+    [/human|call|phone|speak|person|advisor/i, 'You may reach our Palma desk directly on +34 605 92 58 87 or via villas@insidervillas.com.'],
+    [/price|cost|budget|€/i, 'Private estates range from approximately €4,000 to €300,000 per week. Villa matching is complimentary; dedicated concierge tiers begin at €349.'],
   ];
   const send = (text) => {
     if (!text.trim()) return;
@@ -745,10 +685,10 @@ function initAnna() {
     body.scrollTop = body.scrollHeight;
     setTimeout(() => {
       body.querySelector('.msg--typing')?.remove();
-      const r = replies.find(([re]) => re.test(text))?.[1] || 'Thank you! A member of our concierge team will follow up shortly. Meanwhile, feel free to tell us your dates and destination.';
+      const r = replies.find(([re]) => re.test(text))?.[1] || 'Thank you. A senior advisor from our Palma desk will follow up shortly. Feel free to share your preferred dates and destination.';
       body.insertAdjacentHTML('beforeend', `<div class="msg msg--in">${r}</div>`);
       body.scrollTop = body.scrollHeight;
-    }, 1100);
+    }, 900);
   };
   $('#annaQuick').addEventListener('click', (e) => { if (e.target.matches('button')) send(e.target.textContent); });
   $('#annaForm').addEventListener('submit', (e) => { e.preventDefault(); send($('#annaInput').value); $('#annaInput').value = ''; });
@@ -774,7 +714,6 @@ initScroll();
 initNav();
 initTimeOfDay();
 initAnimations();
-initPointer();
 initVillas();
 initModals();
 initConcierge();
